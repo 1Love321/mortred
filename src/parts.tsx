@@ -9,6 +9,7 @@ import type { Health } from './health';
 import { settings } from './settings';
 import { Rail, type PageId } from './Rail';
 import { logoAddresses, refreshLogo } from './details';
+import { lookAt, seenOf } from './logo';
 import { genre, posters, type Live } from './steam';
 import { Status } from './Status';
 import { isSquare, sawShape } from './shapes';
@@ -130,32 +131,6 @@ export function Picture({ urls, alt = '', otherwise, onShape, onPicture }: {
     onLoad={(onShape || onPicture) && ((e) => { onShape?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight); onPicture?.(e.currentTarget); })} /> : <>{otherwise}</>;
 }
 
-/** Where the picture isn't blank, by address. */
-const inkOf = new Map<string, string>();
-function sawInk(img: HTMLImageElement): boolean {
-  const url = img.getAttribute('src')!;
-  if (inkOf.has(url)) return false;
-  let ink = 'none';
-  try {
-    const w = Math.min(200, img.naturalWidth);
-    const h = Math.max(1, Math.round((w * img.naturalHeight) / img.naturalWidth));
-    const canvas = Object.assign(img.ownerDocument.createElement('canvas'), { width: w, height: h });
-    const c = canvas.getContext('2d', { willReadFrequently: true })!;
-    c.drawImage(img, 0, 0, w, h);
-    const { data } = c.getImageData(0, 0, w, h);
-    let [left, top, right, bottom] = [w, h, -1, -1];
-    for (let i = 3, n = 0; i < data.length; i += 4, n++) {
-      if (data[i] < 40) continue;
-      const [x, y] = [n % w, Math.floor(n / w)];
-      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
-    }
-    if (right >= 0) ink = `inset(${[top / h, 1 - (right + 1) / w, 1 - (bottom + 1) / h, left / w].map((v) => `${(v * 100).toFixed(1)}%`).join(' ')})`;
-  } catch { /* from another site, so it can't be read: shown whole */ }
-  inkOf.set(url, ink);
-  if (inkOf.size > 2000) inkOf.clear();
-  return ink !== 'none';
-}
-
 /** The focused game's name: its logo, or the name in text when it has none. */
 export function Name({ game }: { game: SteamGame }) {
   const [again, look] = useState(0);
@@ -168,10 +143,10 @@ export function Name({ game }: { game: SteamGame }) {
   }, [game.appid]);
   // Stage Left lines the logo up with the tiles, so blank space around it in the picture doesn't count there.
   const [, seen] = useState(0);
-  const inked = urls.map((u) => inkOf.get(u)).find(Boolean);
+  const known = urls.map(seenOf).find(Boolean);
   return (
-    <h1 className="ga-name" aria-label={game.display_name} style={inked ? { '--ink': inked } as object : undefined}>
-      <Picture key={`${game.appid}.${again}`} urls={urls} alt={game.display_name} onPicture={(img) => { if (sawInk(img)) seen((n) => n + 1); }} otherwise={<span className="ga-title">{game.display_name}</span>} />
+    <h1 className={known?.dark ? 'ga-name ga-glow' : 'ga-name'} aria-label={game.display_name} style={known?.ink ? { '--ink': known.ink } as object : undefined}>
+      <Picture key={`${game.appid}.${again}`} urls={urls} alt={game.display_name} onPicture={(img) => { if (lookAt(img)) seen((n) => n + 1); }} otherwise={<span className="ga-title">{game.display_name}</span>} />
     </h1>
   );
 }

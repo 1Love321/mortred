@@ -143,6 +143,8 @@ export const css = `
 .ga-name { --h: calc(var(--u) * 150 * (.7 + .3 * var(--t))); margin: 0; font: inherit; min-height: var(--h); display: flex; align-items: flex-end; max-width: 100%; }
 .ga-name img { display: block; width: auto; height: auto; max-width: min(100%, var(--u) * 640); max-height: var(--h); object-fit: contain; object-position: 0 100%;
   filter: drop-shadow(0 0 calc(var(--u) * 10) rgba(0,0,0,.6)); }
+/* A dark logo, in its own colours, gets a white edge and a soft halo. */
+.ga-name.ga-glow img { filter: drop-shadow(0 0 calc(var(--u) * 2) rgba(255,255,255,.95)) drop-shadow(0 0 calc(var(--u) * 10) rgba(255,255,255,.75)) drop-shadow(0 0 calc(var(--u) * 36) rgba(255,255,255,.55)); }
 .ga-stage .ga-name { --h: calc(var(--u) * 190 * (.8 + .2 * var(--t))); height: var(--h); align-items: flex-start; }
 .ga-stage .ga-name img { object-position: 0 0; object-view-box: var(--ink, none); }
 /* The letters, not their line, start level with the tiles. */
@@ -171,6 +173,7 @@ export const css = `
 .ga-panel [role=status], .ga-panel .ga-words { overflow-wrap: anywhere; }
 .ga-strip { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ga-strip .ga-glow { overflow: visible; }
 .ga-strip .ga-title { font-size: calc(var(--u) * 56 * (.7 + .3 * var(--t))); line-height: 1.2; color: #f4f7fa; }
 .ga-wall .ga-grid { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--u) * 240); }
 .ga-stage .ga-grid { position: absolute; inset: calc(var(--u) * 100) 0 0; clip-path: inset(0 0 0 calc(var(--u) * 790)); }
