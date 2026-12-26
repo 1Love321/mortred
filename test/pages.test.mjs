@@ -562,6 +562,37 @@ test('the game name is its logo, and text when no logo loads', async () => {
   assert.match(logo().src, /custom\/2\.png$/);
 });
 
+test('a mostly dark logo has a glow; a bright one, one with dark edges and one that can\'t be read have none', async () => {
+  resetSteam(many(5));
+  window.appStore.GetCustomLogoImageURLs = (g) => [`/glow/${g.appid}.png`];
+  const [dark, red, gold, clear] = [[36, 26, 58, 255], [150, 14, 14, 255], [200, 160, 90, 255], [0, 0, 0, 90]];
+  const logos = { 1: [dark, dark, dark, gold], 2: [red], 3: [dark, gold], 4: [gold, clear, clear, clear] }; // the fifth is from another site
+  const was = window.HTMLCanvasElement.prototype.getContext;
+  let looks = 0;
+  window.HTMLCanvasElement.prototype.getContext = () => {
+    let px;
+    return { drawImage(img) { looks++; px = logos[img.src.match(/(\d+)\.png/)[1]]; }, getImageData: () => { if (!px) throw new Error('tainted'); return { data: px.flat() }; } };
+  };
+  try {
+    plugin = await start();
+    await openHome();
+    const load = async () => {
+      const img = $('.ga-home h1 img');
+      Object.defineProperties(img, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } });
+      await act(() => img.dispatchEvent(new window.Event('load')));
+      return $('.ga-home h1').classList.contains('ga-glow');
+    };
+    const glows = [];
+    for (let i = 0; i < 5; i++) { await act(() => tiles()[i].focus()); glows.push(await load()); }
+    assert.deepEqual(glows, [true, true, false, false, false]);
+    assert.equal(looks, 5);
+    await act(() => tiles()[0].focus());
+    assert.equal($('.ga-home h1').classList.contains('ga-glow'), true); // known already, before the picture is there
+    await load();
+    assert.equal(looks, 5); // looked at once
+  } finally { window.HTMLCanvasElement.prototype.getContext = was; }
+});
+
 // ---- Other plugins and square artwork
 /** What Decky's afterPatch does to a page: call it, then let the plugin look in what it drew. */
 const wrapping = (look) => (route) => {

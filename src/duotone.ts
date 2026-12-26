@@ -12,7 +12,7 @@ const SCRIM_ALPHA = 0.45;
 const BINS = 36;
 
 const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-const luminance = (c: Rgb) => c.reduce((sum, v, i) => sum + LUM[i] * linear(v), 0);
+export const luminance = (c: Rgb) => c.reduce((sum, v, i) => sum + LUM[i] * linear(v), 0);
 /** White text on this highlight, under the scrim. */
 export const textContrast = (light: Rgb) =>
   1.05 / (luminance(light.map((v, i) => SCRIM_ALPHA * SCRIM[i] + (1 - SCRIM_ALPHA) * v) as Rgb) + 0.05);

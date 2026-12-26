@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Better: Dark game logos on Home have a soft glow, so you can read them
+
+## 1.1.2 · 2026-12-26
 - Better: Long prices in Buzz are as large as the rest of the text
 
 ## 1.1.1 · 2026-12-26
