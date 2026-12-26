@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: Sidebar tabs in the Game Atlas panel: put the tabs in your own order, or hide those you don't use
+
+## 1.1.8 · 2026-12-26
 - New: The You tab shows the cover beside each game's name, the achievement's own picture, and an icon for each device figure
 
 ## 1.1.7 · 2026-12-26

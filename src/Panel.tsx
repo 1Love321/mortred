@@ -12,6 +12,7 @@ import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle } from
 import { newsReport } from './news';
 import { Privacy, WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
+import { SidebarTabs } from './SidebarTabs';
 import { LAYOUTS, settings } from './settings';
 import { shopReport, wishlistShared } from './shop';
 import { downloadsReport, missingParts, panelReady } from './steam';
@@ -124,6 +125,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
             <ToggleField label="Square artwork" description="For Stage Left. Tall posters are cut to fit" checked={square} onChange={(on: boolean) => settings.set({ square: on })} />
           </PanelSectionRow>
         )}
+        <SidebarTabs />
         {shared === false && !lost && (
           <PanelSectionRow><div style={small}>For You can show what's on sale from your wishlist, but Steam shares none for your account. If yours isn't empty, set your Steam profile › Edit Profile › Privacy Settings › Game details to Public.</div></PanelSectionRow>
         )}

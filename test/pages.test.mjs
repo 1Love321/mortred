@@ -671,6 +671,75 @@ test("an older version's styles don't stay in the way after an update, nor does 
   assert.equal(styles().length, 0);
 });
 
+// ---- Sidebar tabs
+const tabRows = () => [...document.querySelectorAll('#window [role=switch]')];
+const tabNames = () => tabRows().map((r) => `${r.getAttribute('aria-label')}${r.getAttribute('aria-checked') === 'true' ? '' : ' off'}`);
+const rail = () => items().map((i) => i.getAttribute('aria-label')).slice(0, -2);
+const pickUp = () => act(() => document.activeElement.dispatchEvent(new window.MouseEvent('contextmenu', { bubbles: true }))); // X
+const at = async (i) => { await act(() => tabRows()[i].focus()); await wait(5); }; // Steam moves the focus
+
+test('sidebar tabs: X picks one up, it goes along with the focus in its group; A drops it, B puts it back', async () => {
+  resetSteam(many(5));
+  plugin = await start();
+  await openHome();
+  await act(() => button('Sidebar tabs').click());
+  assert.deepEqual(tabNames(), ['Library', 'For You', 'Store', 'Downloads']);
+  assert.equal(document.activeElement === tabRows()[0], true);
+  assert.equal(tabRows()[0].back, undefined); // B closes the window
+  await pickUp();
+  assert.deepEqual([document.activeElement.dataset.a, tabNames()[0]], ['Drop', 'Library, moving']);
+  await at(1);
+  assert.deepEqual(tabNames(), ['For You', 'Library, moving', 'Store', 'Downloads']);
+  await at(2); // not into the other group
+  assert.deepEqual([tabNames()[1], focused()], ['Library, moving', 'Library, moving']);
+  assert.deepEqual(rail(), ['Home', 'Library', 'For You', 'Store', 'Downloads']); // not before it's dropped
+  await act(() => document.activeElement.back());
+  await wait(5);
+  assert.deepEqual([tabNames().slice(0, 2), focused()], [['Library', 'For You'], 'Library']);
+  await pickUp(); await at(1);
+  await act(() => document.activeElement.click());
+  assert.deepEqual([tabNames(), focused()], [['For You', 'Library', 'Store', 'Downloads'], 'Library']);
+  await at(2); await pickUp(); await at(3); await act(() => document.activeElement.click());
+  assert.deepEqual(rail(), ['Home', 'For You', 'Library', 'Downloads', 'Store']);
+  await steam.close(); steam.close = null;
+  await press(R1);
+  assert.ok($('.ga-foryou')); // L1 and R1 follow it
+  await press(R1);
+  assert.ok($('.ga-lib'));
+  await stop(plugin); plugin = await start(); // kept
+  await openHome();
+  assert.deepEqual(rail(), ['Home', 'For You', 'Library', 'Downloads', 'Store']);
+});
+
+test('sidebar tabs: a hidden one is gone from the sidebar and from L1 and R1; the page on screen can be left', async () => {
+  resetSteam(many(5));
+  plugin = await start();
+  await openHome();
+  await show('Library');
+  await act(() => button('Sidebar tabs').click());
+  await act(() => tabRows()[0].click());
+  assert.deepEqual([tabNames()[0], focused(), document.activeElement.dataset.a], ['Library off', 'Library', 'Show']);
+  await steam.close(); steam.close = null;
+  assert.ok($('.ga-lib')); // still up
+  assert.deepEqual(rail(), ['Home', 'For You', 'Store', 'Downloads']);
+  assert.ok(item('Home').dataset.preferred !== undefined && !$('.ga-now'));
+  await press(L1);
+  assert.ok($('.ga-shelf'));
+  await press(R1);
+  assert.ok($('.ga-foryou')); // Library is skipped
+  await act(() => button('Sidebar tabs').click());
+  await act(() => tabRows()[2].click()); await act(() => tabRows()[3].click());
+  assert.deepEqual([rail(), $('.ga-divider')], [['Home', 'For You'], null]);
+  await act(() => tabRows()[3].click());
+  assert.ok($('.ga-divider') && rail().includes('Downloads'));
+  await steam.close(); steam.close = null;
+  await stop(plugin);
+  localStorage.setItem('game-atlas.settings', JSON.stringify({ tabs: { pages: ['foryou', 'x', 'foryou'], off: ['home', 'store'] } })); // damaged
+  plugin = await start();
+  await openHome();
+  assert.deepEqual(rail(), ['Home', 'For You', 'Library', 'Downloads']);
+});
+
 // ---- Other plugins and square artwork
 /** What Decky's afterPatch does to a page: call it, then let the plugin look in what it drew. */
 const wrapping = (look) => (route) => {
