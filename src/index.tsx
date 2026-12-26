@@ -5,6 +5,7 @@ import { keepDetails } from './details';
 import { followPlaying } from './device';
 import { healths, Home, Library } from './Atlas';
 import { Health } from './health';
+import { PlainIcon } from './Icon';
 import { status as homeStatus } from './Home';
 import { status as libraryStatus } from './Library';
 import { locked, type ScreenProps, type Watch } from './standIn';
@@ -16,10 +17,6 @@ import { settings, storage } from './settings';
 import { followSteam, gameRunning, missingParts } from './steam';
 import { removeStyle } from './style';
 import { Updates } from './updates';
-
-const Icon = () => (
-  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M3 5h5v14H3zM10 5h5v14h-5zM17 7h4v10h-4z" /></svg>
-);
 
 const MOST_MOVES = 10;
 
@@ -79,7 +76,7 @@ export default definePlugin(() => {
 
   return {
     name: 'Game Atlas',
-    icon: <Icon />,
+    icon: <PlainIcon />,
     content: <Panel screens={screens} forYou={forYou} updates={updates} />,
     onDismount() {
       clearTimeout(first);

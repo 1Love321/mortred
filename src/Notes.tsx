@@ -2,6 +2,7 @@ import { ButtonItem, Focusable, ModalRoot, Navigation, PanelSectionRow, showModa
 import { useCallback, useState, type ReactNode } from 'react';
 import pkg from '../package.json';
 import notes from '../WHATS-NEW.md';
+import { accentStyle } from './accent';
 import { useSettings } from './parts';
 import { storage } from './settings';
 import { openWeb } from './steam';
@@ -56,10 +57,10 @@ function PrivacyText({ close }: { close?(): void }) {
 
 type Text = (p: { close?(): void }) => ReactNode;
 function Page({ title, text: Text, close }: { title: string; text: Text; close?(): void }) {
-  const { font, text } = useSettings();
+  const { font, text, accent } = useSettings();
   const styled = useCallback((el: HTMLElement | null) => { if (el) addStyle(el.ownerDocument); }, []);
   return (
-    <div ref={styled} className={`ga-notes${font === 'bitcount' ? ' ga-bitcount' : ''}`} style={{ '--t': text / 100 } as object}>
+    <div ref={styled} className={`ga-notes${font === 'bitcount' ? ' ga-bitcount' : ''}`} style={{ '--t': text / 100, ...accentStyle(accent) } as object}>
       <h1>{title}</h1>
       <Focusable className="ga-note-cards" flow-children="column"><Text close={close} /></Focusable>
     </div>
@@ -93,7 +94,7 @@ export function WhatsNew() {
   const opened = () => { setDot(false); try { seen.write(latest); } catch { /* the dot comes back */ } };
   return (
     <Row name="What's new" text={Versions} onOpen={opened}>
-      {dot && <span role="img" aria-label=", not read yet" className="ga-dot" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: '#7a5cff', marginLeft: 8, verticalAlign: 'middle' }} />}
+      {dot && <span role="img" aria-label=", not read yet" className="ga-dot" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--accent)', marginLeft: 8, verticalAlign: 'middle' }} />}
     </Row>
   );
 }

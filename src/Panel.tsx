@@ -1,12 +1,15 @@
-import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
+import { ButtonItem, Focusable, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
+import { ACCENTS, accentStyle } from './accent';
 import { artReport } from './art';
 import { viewReport } from './Atlas';
 import { askDevice, deviceReport } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
-import { barFound, useLive, useSettings } from './parts';
+import { ColourIcon } from './Icon';
+import { logoReport } from './logo';
+import { barFound, PREFERRED_CHILD, Press, useLive, useSettings } from './parts';
 import { newsReport } from './news';
 import { Privacy, WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
@@ -71,6 +74,26 @@ function UpdateRows({ updates }: { updates: Updates }) {
   );
 }
 
+function AccentRow() {
+  const { accent } = useSettings();
+  if (!Focusable) return null; // this version of Steam has none; the panel then says our screens are off
+  return (
+    <PanelSectionRow>
+      <div className="ga-accent">
+        <div>Accent colour<span>{ACCENTS.find((a) => a.id === accent)!.name}</span></div>
+        <Focusable className="ga-swatches" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
+          {ACCENTS.map(({ id, name, value, on }) => (
+            <Press key={id} className={id === accent ? 'ga-swatch ga-picked' : 'ga-swatch'} name={id === accent ? `${name}, chosen` : name} label={name} colour={value}
+              preferred={id === accent} onPress={() => settings.set({ accent: id })}>
+              {id === accent && <svg viewBox="0 0 24 24" fill="none" stroke={on} strokeWidth="3" aria-hidden="true"><path d="M4 12.5l5 5 11-11" /></svg>}
+            </Press>
+          ))}
+        </Focusable>
+      </div>
+    </PanelSectionRow>
+  );
+}
+
 /** The Game Atlas panel in Quick Access. */
 export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; forYou: Health; updates: Updates }) {
   useLive(played); // for the diagnostics
@@ -79,18 +102,19 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   const shared = useLive(wishlistShared);
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // for the diagnostics
-  const { motion, font, text, layout, square, hidden } = useSettings();
+  const { motion, font, text, layout, square, hidden, accent } = useSettings();
   const styled = useCallback((el: HTMLElement | null) => { if (el) addStyle(el.ownerDocument); }, []);
   const version = `Game Atlas ${pkg.version}${(pkg as { beta?: boolean }).beta ? ' · Beta' : ''}`;
   // For us, not for the player: in Steam's console, when something changes.
   const logged = useRef('');
   useEffect(() => {
-    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}`;
+    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; logo: ${logoReport()}`;
     if (line !== logged.current) console.info('[Game Atlas]', logged.current = line);
   });
   if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />Steam's own screens are showing: this version of Steam draws panels in another way.</div>;
   return (
-    <div ref={styled} className={font === 'bitcount' ? 'ga-panel ga-bitcount' : 'ga-panel'}>
+    <div ref={styled} className={font === 'bitcount' ? 'ga-panel ga-bitcount' : 'ga-panel'} style={accentStyle(accent)}>
+      <div className="ga-brand"><ColourIcon />Game Atlas</div>
       <PanelSection>
         {screens.map((s) => <Switch key={s.health.screen} screen={s} />)}
         {lost && <PanelSectionRow><div role="status" style={small}>For You is off until Steam restarts. {lost}</div></PanelSectionRow>}
@@ -119,6 +143,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         <PanelSectionRow>
           <ButtonItem layout="below" label="Text size" onClick={() => settings.nextTextSize()}>{`${text}%`}</ButtonItem>
         </PanelSectionRow>
+        <AccentRow />
       </PanelSection>
       <UpdateRows updates={updates} />
       <PanelSection title="About">

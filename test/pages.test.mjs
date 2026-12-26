@@ -562,16 +562,24 @@ test('the game name is its logo, and text when no logo loads', async () => {
   assert.match(logo().src, /custom\/2\.png$/);
 });
 
-test('a mostly dark logo has a glow; a bright one, one with dark edges and one that can\'t be read have none', async () => {
-  resetSteam(many(5));
+test('a logo with a good part lost in the dark has a glow; one that reads well and one that can\'t be read have none', async () => {
+  resetSteam(many(6));
   window.appStore.GetCustomLogoImageURLs = (g) => [`/glow/${g.appid}.png`];
   const [dark, red, gold, clear] = [[36, 26, 58, 255], [150, 14, 14, 255], [200, 160, 90, 255], [0, 0, 0, 90]];
-  const logos = { 1: [dark, dark, dark, gold], 2: [red], 3: [dark, gold], 4: [gold, clear, clear, clear] }; // the fifth is from another site
+  // By column, of a picture 200 wide: all dark but for a bright mark; dark red; dark letters beside bright ones; dark edges around
+  // bright letters; bright with a soft shadow. The sixth is from another site.
+  const logos = { 1: (x) => (x < 20 ? gold : dark), 2: () => red, 3: (x) => (x < 100 ? gold : dark), 4: (x) => (x % 8 < 3 ? gold : dark), 5: (x) => (x < 40 ? gold : clear) };
   const was = window.HTMLCanvasElement.prototype.getContext;
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  globalThis.fetch = async (url) => { if (/glow/.test(url)) asked.push(url); throw new TypeError('Failed to fetch'); };
   let looks = 0;
   window.HTMLCanvasElement.prototype.getContext = () => {
-    let px;
-    return { drawImage(img) { looks++; px = logos[img.src.match(/(\d+)\.png/)[1]]; }, getImageData: () => { if (!px) throw new Error('tainted'); return { data: px.flat() }; } };
+    let at;
+    return { drawImage(img) { looks++; at = logos[img.src.match(/(\d+)\.png/)[1]]; }, getImageData: () => {
+      if (!at) throw new Error('tainted');
+      return { data: Array.from({ length: 200 * 100 }, (_, n) => at(n % 200)).flat() };
+    } };
   };
   try {
     plugin = await start();
@@ -579,18 +587,52 @@ test('a mostly dark logo has a glow; a bright one, one with dark edges and one t
     const load = async () => {
       const img = $('.ga-home h1 img');
       Object.defineProperties(img, { naturalWidth: { value: 200 }, naturalHeight: { value: 100 } });
-      await act(() => img.dispatchEvent(new window.Event('load')));
+      await act(async () => { img.dispatchEvent(new window.Event('load')); });
       return $('.ga-home h1').classList.contains('ga-glow');
     };
     const glows = [];
-    for (let i = 0; i < 5; i++) { await act(() => tiles()[i].focus()); glows.push(await load()); }
-    assert.deepEqual(glows, [true, true, false, false, false]);
-    assert.equal(looks, 5);
+    for (let i = 0; i < 6; i++) { await act(() => tiles()[i].focus()); glows.push(await load()); }
+    assert.deepEqual(glows, [true, true, true, false, false, false]);
+    assert.equal(looks, 6);
+    assert.ok(asked.some((u) => /glow\/6/.test(u))); // our own copy is tried
     await act(() => tiles()[0].focus());
     assert.equal($('.ga-home h1').classList.contains('ga-glow'), true); // known already, before the picture is there
     await load();
-    assert.equal(looks, 5); // looked at once
-  } finally { window.HTMLCanvasElement.prototype.getContext = was; }
+    assert.equal(looks, 6); // looked at once
+  } finally { window.HTMLCanvasElement.prototype.getContext = was; globalThis.fetch = realFetch; }
+});
+
+test('the accent colour: picked in the panel, at once on our pages, and kept', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  const swatches = () => [...document.querySelectorAll('.ga-swatch')];
+  const colour = (q) => $(q).style.getPropertyValue('--accent');
+  assert.deepEqual(swatches().map((s) => s.getAttribute('aria-label')), ['Violet, chosen', 'Teal', 'Blue', 'Green', 'Amber', 'Rose']);
+  assert.equal(colour('.ga-root'), '#7a5cff');
+  await act(() => swatches()[1].click());
+  assert.equal(colour('.ga-root'), '#3ddbc4');
+  assert.equal($('.ga-root').style.getPropertyValue('--on-accent'), '#0b0e13');
+  assert.equal(colour('.ga-panel'), '#3ddbc4');
+  assert.equal($('.ga-accent span').textContent, 'Teal');
+  assert.equal(document.querySelectorAll('.ga-swatch svg').length, 1);
+  await stop(plugin);
+  plugin = await start();
+  await openHome();
+  assert.equal(colour('.ga-root'), '#3ddbc4');
+  await stop(plugin);
+  localStorage.setItem('game-atlas.settings', JSON.stringify({ accent: 'plaid' })); // damaged: the usual one
+  plugin = await start();
+  await openHome();
+  assert.equal(colour('.ga-root'), '#7a5cff');
+});
+
+test('the panel starts with the icon and the name, which take no focus', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  assert.equal($('.ga-panel').firstElementChild, $('.ga-brand'));
+  assert.equal($('.ga-brand').textContent, 'Game Atlas');
+  assert.ok($('.ga-brand svg') && !$('.ga-brand [tabindex], .ga-brand button'));
 });
 
 // ---- Other plugins and square artwork
