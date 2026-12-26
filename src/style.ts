@@ -170,7 +170,6 @@ export const css = `
 .ga-note-head .ga-note-here { font-size: calc(var(--u) * 24 * var(--t)); padding: calc(var(--u) * 4) calc(var(--u) * 14); border-radius: calc(var(--u) * 8); background: #b8f25c; color: #0b0e13; line-height: 1.2; }
 .ga-note-line { display: flex; gap: calc(var(--u) * 16); } .ga-note-line span:first-child { flex: none; width: calc(var(--u) * 104 * var(--t)); color: #7fc0ea; } .ga-note-line .ga-up:first-child { color: #b8f25c; }
 /* The panel is as wide as Steam makes it, so its sizes are plain ones. */
-.ga-brand { display: flex; align-items: center; gap: 14px; padding: 0 16px 14px; font-size: 26px; line-height: 1.2; color: #f4f7fa; } .ga-brand svg { flex: none; width: 57px; height: 57px; }
 .ga-accent { padding: 10px 0; } .ga-accent > div:first-child { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; } .ga-accent > div:first-child span { color: #c4cad6; }
 .ga-swatches { display: flex; justify-content: space-between; gap: 6px; padding: 4px 5px; }
 .ga-swatch { flex: 0 1 40px; min-width: 0; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; outline: none; transition: transform .12s ease; }

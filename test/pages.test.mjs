@@ -627,14 +627,6 @@ test('the accent colour: picked in the panel, at once on our pages, and kept', a
   assert.equal(colour('.ga-root'), '#7a5cff');
 });
 
-test('the panel starts with the icon and the name, which take no focus', async () => {
-  resetSteam(many(3));
-  plugin = await start();
-  assert.equal($('.ga-panel').firstElementChild, $('.ga-brand'));
-  assert.equal($('.ga-brand').textContent, 'Game Atlas');
-  assert.ok($('.ga-brand svg') && !$('.ga-brand [tabindex], .ga-brand button'));
-});
-
 // ---- Other plugins and square artwork
 /** What Decky's afterPatch does to a page: call it, then let the plugin look in what it drew. */
 const wrapping = (look) => (route) => {

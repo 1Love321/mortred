@@ -7,7 +7,6 @@ import { viewReport } from './Atlas';
 import { askDevice, deviceReport } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
-import { ColourIcon } from './Icon';
 import { logoReport } from './logo';
 import { barFound, PREFERRED_CHILD, Press, useLive, useSettings } from './parts';
 import { newsReport } from './news';
@@ -114,7 +113,6 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />Steam's own screens are showing: this version of Steam draws panels in another way.</div>;
   return (
     <div ref={styled} className={font === 'bitcount' ? 'ga-panel ga-bitcount' : 'ga-panel'} style={accentStyle(accent)}>
-      <div className="ga-brand"><ColourIcon />Game Atlas</div>
       <PanelSection>
         {screens.map((s) => <Switch key={s.health.screen} screen={s} />)}
         {lost && <PanelSectionRow><div role="status" style={small}>For You is off until Steam restarts. {lost}</div></PanelSectionRow>}
