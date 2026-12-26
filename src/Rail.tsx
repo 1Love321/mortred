@@ -1,7 +1,9 @@
 import { Focusable } from '@decky/ui';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { settings } from './settings';
 import { downloads, Live, loadPhoto, lookAtDownloads, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo } from './steam';
 import { arrive, leaveFor } from './swipe';
+import { TAB_NAMES } from './tabs';
 
 export type PageId = 'home' | 'library' | 'foryou';
 // GamepadButton
@@ -24,7 +26,9 @@ const ICONS = {
   settings: 'M19.41 10.29 L21.90 10.61 L21.90 13.39 L19.41 13.71 L18.45 16.03 L19.99 18.02 L18.02 19.99 L16.03 18.45 L13.71 19.41 L13.39 21.90 L10.61 21.90 L10.29 19.41 L7.97 18.45 L5.98 19.99 L4.01 18.02 L5.55 16.03 L4.59 13.71 L2.10 13.39 L2.10 10.61 L4.59 10.29 L5.55 7.97 L4.01 5.98 L5.98 4.01 L7.97 5.55 L10.29 4.59 L10.61 2.10 L13.39 2.10 L13.71 4.59 L16.03 5.55 L18.02 4.01 L19.99 5.98 L18.45 7.97ZM12 8.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 0 0 0-6.4z',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
 };
-const PAGES: { id: PageId; name: string }[] = [{ id: 'home', name: 'Home' }, { id: 'library', name: 'Library' }, { id: 'foryou', name: 'For You' }];
+export const Sign = ({ icon }: { icon: keyof typeof ICONS }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[icon]} /></svg>;
+/** In the player's order, hidden ones too. */
+const pagesInOrder = (): PageId[] => ['home', ...settings.get().tabs.pages];
 /** The page of Steam's that has this view's name; For You has none. */
 export const openPage = (id: PageId): void => (id === 'library' ? openLibrary() : openHome());
 
@@ -43,22 +47,22 @@ function Photo({ urls, otherwise }: { urls: readonly string[]; otherwise: ReactN
 
 /** To another view, as one swipe in the sidebar's order. One that isn't ours now is Steam's own page. */
 export function goTo(from: PageId, to: PageId): void {
-  const at = (id: PageId) => PAGES.findIndex((p) => p.id === id);
-  leaveFor(to, at(to) > at(from));
+  const order = pagesInOrder();
+  leaveFor(to, order.indexOf(to) > order.indexOf(from));
   if (change && ourPages.get().has(to)) change(to); else openPage(to);
 }
 
-function Item({ icon, name, urls, now, count = 0, onFocused, onPress }: {
-  icon: keyof typeof ICONS; name: string; urls?: readonly string[]; now?: boolean; count?: number; onFocused(): void; onPress(from: EventTarget | null): void;
+function Item({ icon, name, urls, now, first = now, count = 0, onFocused, onPress }: {
+  icon: keyof typeof ICONS; name: string; urls?: readonly string[]; now?: boolean; /** Takes the focus as it comes into the sidebar. */ first?: boolean; count?: number; onFocused(): void; onPress(from: EventTarget | null): void;
 }) {
   const [on, setOn] = useState(false);
   const focus = () => { setOn(true); onFocused(); };
-  const drawn = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[icon]} /></svg>;
+  const drawn = <Sign icon={icon} />;
   return (
     <Focusable
       className={['ga-item', now && 'ga-now', on && 'ga-on'].filter(Boolean).join(' ')}
       noFocusRing
-      preferredFocus={now}
+      preferredFocus={first}
       aria-label={count ? `${name}, ${count}` : name}
       {...({ role: 'button', 'aria-current': now ? 'page' : undefined } as object)}
       onGamepadFocus={focus}
@@ -83,6 +87,9 @@ export function Rail({ page, rooted, onSame, children }: {
 }) {
   const ours = useSyncExternalStore(ourPages.subscribe, ourPages.get);
   const face = useSyncExternalStore(photo.subscribe, photo.get);
+  const { tabs } = useSyncExternalStore(settings.subscribe, settings.get);
+  const shown = (id: PageId) => id === 'home' || !tabs.off.includes(id);
+  const shortcuts = tabs.shortcuts.filter((id) => !tabs.off.includes(id));
   const loading = useSyncExternalStore(downloads.subscribe, downloads.get);
   useEffect(() => {
     loadPhoto();
@@ -113,9 +120,9 @@ export function Rail({ page, rooted, onSame, children }: {
     if (b === DIR_LEFT) left.current = { at: performance.now(), held: !!e.detail.is_repeat };
     if ((b !== BUMPER_LEFT && b !== BUMPER_RIGHT) || e.detail.is_repeat) return;
     e.stopPropagation?.();
-    const list = PAGES.filter((p) => p.id === page || ours.has(p.id));
-    const next = list[list.findIndex((p) => p.id === page) + (b === BUMPER_LEFT ? -1 : 1)];
-    if (next) goTo(page, next.id);
+    const list = pagesInOrder().filter((id) => id === page || (ours.has(id) && shown(id)));
+    const next = list[list.indexOf(page) + (b === BUMPER_LEFT ? -1 : 1)];
+    if (next) goTo(page, next);
   };
   // Holding Left stops at the first column; only a new press comes in here. This goes by where the focus was, and never by
   // onGamepadDirection: with that on an element, Steam leaves every direction to it and the D-pad stops working there.
@@ -135,12 +142,14 @@ export function Rail({ page, rooted, onSame, children }: {
         onCancelButton={back}
         onCancelActionDescription="Back"
       >
-        {PAGES.filter((p) => p.id !== 'foryou' || ours.has('foryou')).map((p) => (
-          <Item key={p.id} icon={p.id} name={p.name} now={p.id === page} onFocused={inside} onPress={go(p.id)} />
-        ))}
-        <div className="ga-divider" />
-        <Item icon="store" name="Store" onFocused={inside} onPress={openStore} />
-        <Item icon="downloads" name="Downloads" urls={loading.icon} count={loading.count} onFocused={inside} onPress={openDownloads} />
+        <Fragment key={[...tabs.pages, ...tabs.shortcuts].join()}>{/* made anew in another order: Steam goes by the order they were made in */}
+          {pagesInOrder().filter((id) => shown(id) && (id !== 'foryou' || ours.has(id))).map((id) => (
+            <Item key={id} icon={id} name={TAB_NAMES[id]} now={id === page} first={id === page || (id === 'home' && !shown(page))} onFocused={inside} onPress={go(id)} />
+          ))}
+          {shortcuts.length > 0 && <div className="ga-divider" />}
+          {shortcuts.map((id) => (id === 'store' ? <Item key={id} icon={id} name={TAB_NAMES[id]} onFocused={inside} onPress={openStore} />
+            : <Item key={id} icon={id} name={TAB_NAMES[id]} urls={loading.icon} count={loading.count} onFocused={inside} onPress={openDownloads} />))}
+        </Fragment>
         <div className="ga-space" />
         <Item icon="settings" name="Settings" onFocused={inside} onPress={openSteamSettings} />
         <Item icon="profile" name="Profile" urls={face} onFocused={inside} onPress={openProfile} />

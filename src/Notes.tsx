@@ -70,8 +70,8 @@ function Page({ title, text: Text, close }: { title: string; text: Text; close?(
 /** Steam gives it `closeModal`, which B calls; the focus then goes back to the row. */
 const Window = ({ closeModal, title, text }: { closeModal?(): void; title: string; text: Text }) => <ModalRoot closeModal={closeModal} bAllowFullSize><Page title={title} text={text} close={closeModal} /></ModalRoot>;
 
-/** A row in the panel that opens a text in a window. */
-function Row({ name, title = name, text, onOpen, children }: { name: string; title?: string; text: Text; onOpen?(): void; children?: ReactNode }) {
+/** A row in the panel that opens a window. */
+export function Row({ name, title = name, text, onOpen, children }: { name: string; title?: string; text: Text; onOpen?(): void; children?: ReactNode }) {
   const [here, setHere] = useState(false);
   const open = () => {
     onOpen?.();

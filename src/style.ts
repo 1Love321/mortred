@@ -169,6 +169,16 @@ export const css = `
 .ga-note-head h2 { color: var(--accent); } .ga-note-head { display: flex; align-items: center; gap: calc(var(--u) * 20); } .ga-note-head span { color: #aeb9c6; }
 .ga-note-head .ga-note-here { font-size: calc(var(--u) * 24 * var(--t)); padding: calc(var(--u) * 4) calc(var(--u) * 14); border-radius: calc(var(--u) * 8); background: #b8f25c; color: #0b0e13; line-height: 1.2; }
 .ga-note-line { display: flex; gap: calc(var(--u) * 16); } .ga-note-line span:first-child { flex: none; width: calc(var(--u) * 104 * var(--t)); color: #7fc0ea; } .ga-note-line .ga-up:first-child { color: #b8f25c; }
+/* The sidebar's tabs. */
+.ga-tabrow { flex: none; height: calc(var(--u) * 96); margin: 0 calc(var(--u) * 16); padding: 0 calc(var(--u) * 32); box-sizing: border-box; border-radius: calc(var(--u) * 14); background: #1b2130; outline: none; display: flex; align-items: center; gap: calc(var(--u) * 24);
+  font-size: calc(var(--u) * 32 * (.5 + .5 * var(--t))); white-space: nowrap; transition: transform .12s ease; }
+.ga-notes .ga-hint { font-size: calc(var(--u) * 28 * (.5 + .5 * var(--t))); color: #c4cad6; } .ga-note-cards > .ga-hint { margin: 0 calc(var(--u) * 16); } .ga-note-cards > div + .ga-hint { margin-top: calc(var(--u) * 8); } .ga-note-cards:has(.ga-tabrow) { gap: calc(var(--u) * 14); }
+.ga-tabrow svg { flex: none; width: calc(var(--u) * 40); height: calc(var(--u) * 40); } .ga-tabrow .ga-end { margin-left: auto; }
+.ga-switch { flex: none; margin-left: auto; width: calc(var(--u) * 88); height: calc(var(--u) * 48); padding: calc(var(--u) * 5); box-sizing: border-box; border-radius: calc(var(--u) * 24); background: #1a9fff; display: flex; justify-content: flex-end; }
+.ga-switch::after { content: ''; width: calc(var(--u) * 38); height: calc(var(--u) * 38); border-radius: 50%; background: #fff; }
+.ga-out { color: #8b95a5; } .ga-out .ga-switch { background: #3a4354; justify-content: flex-start; }
+.ga-tabrow.ga-on { box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff; }
+.ga-tabrow.ga-moving { background: #2a3350; transform: scale(1.025); box-shadow: 0 0 0 max(2px, var(--u) * 4) #fff, 0 calc(var(--u) * 18) calc(var(--u) * 36) rgba(0,0,0,.6); }
 /* The panel is as wide as Steam makes it, so its sizes are plain ones. */
 .ga-accent { padding: 10px 0; } .ga-accent > div:first-child { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; } .ga-accent > div:first-child span { color: #c4cad6; }
 .ga-swatches { display: flex; justify-content: space-between; gap: 6px; padding: 4px 5px; }
@@ -343,7 +353,7 @@ export const css = `
 .ga-figure .ga-title { font-size: calc(var(--u) * 40 * var(--s)); line-height: 1.2; color: #f4f7fa; }
 .ga-figure div > span { font-size: calc(var(--u) * 22 * (.9 + .1 * var(--t))); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ga-foryou .ga-figure .ga-progress { margin-top: calc(var(--u) * 6); height: calc(var(--u) * 10); }
-@media (prefers-reduced-motion: reduce) { .ga-tile, .ga-swatch, .ga-back::after { transition: none; } .ga-art, .ga-picture { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ga-tile, .ga-swatch, .ga-tabrow, .ga-back::after { transition: none; } .ga-art, .ga-picture { animation: none; } }
 `;
 
 const ID = 'game-atlas-style';
