@@ -1,3 +1,4 @@
+import { ACCENTS, type Accent } from './accent';
 import type { Store } from './health';
 
 export type Layout = 'shelf' | 'footlights' | 'wall' | 'stage';
@@ -19,11 +20,12 @@ export interface Settings {
   /** Square tiles in Stage Left. */
   square: boolean;
   beta: boolean;
+  accent: Accent;
   hidden: NotForMe[];
 }
 
 export const TEXT_SIZES = [100, 125, 150];
-const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, beta: false, hidden: [] };
+const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, beta: false, accent: 'violet', hidden: [] };
 const after = <T,>(list: T[], now: T): T => list[(list.indexOf(now) + 1) % list.length];
 
 export class SettingsStore {
@@ -42,6 +44,7 @@ export class SettingsStore {
       font: s.font === 'inter' || (s.font === undefined && s.pixel === false) ? 'inter' : DEFAULTS.font,
       text: TEXT_SIZES.includes(s.text) ? s.text : DEFAULTS.text,
       layout: LAYOUTS.some(([id]) => id === s.layout) ? s.layout : DEFAULTS.layout,
+      accent: ACCENTS.some((a) => a.id === s.accent) ? s.accent : DEFAULTS.accent,
       hidden: (Array.isArray(s.hidden) ? s.hidden : []).filter((h: any) => Number.isInteger(h?.appid) && Array.isArray(h.tags)),
     };
   }

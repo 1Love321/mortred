@@ -1,6 +1,11 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: Accent colour in the Game Atlas panel: six colours for the selected page, the glow around games and the bars
+- New: The Game Atlas icon at the top of the panel and in Decky's plugin list
+- Fixed: Logos with dark letters beside bright ones now have the soft glow too, and logos that read well no longer get it
+
+## 1.1.4 · 2026-12-26
 - New: A row of genre icons at the top of the Library: pick one to see only those games
 - Better: The Library starts higher, without its title, the filters under it and L2/R2. To change category, press A on Library in the sidebar
 

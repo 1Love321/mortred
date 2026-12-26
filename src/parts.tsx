@@ -6,6 +6,7 @@ import { timePlayed, type SteamGame } from './games';
 import { Backdrop } from './Backdrop';
 import { openGameMenu } from './gameMenu';
 import type { Health } from './health';
+import { accentStyle } from './accent';
 import { settings } from './settings';
 import { Rail, type PageId } from './Rail';
 import { logoAddresses, refreshLogo } from './details';
@@ -73,7 +74,7 @@ export function Root({ page, rooted, children }: { page: PageId; rooted: boolean
     behind: (game, still) => setBehind((old) => (game ? { game, still } : old && { ...old, still })),
     same: { current: null },
   }), []);
-  const { text, font } = useSettings();
+  const { text, font, accent } = useSettings();
   const el = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState(lastBar);
   const [twice, setTwice] = useState(false);
@@ -98,7 +99,7 @@ export function Root({ page, rooted, children }: { page: PageId; rooted: boolean
   useLayoutEffect(() => watchSteamTime(el.current!, setTwice), []);
   const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big', text >= 150 && 'ga-large'].filter(Boolean).join(' ');
   return (
-    <div ref={el} className={names} style={{ '--t': text / 100, ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
+    <div ref={el} className={names} style={{ '--t': text / 100, ...accentStyle(accent), ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
       {behind && <Backdrop game={behind.game} still={behind.still} />}
       <Rail page={page} rooted={rooted} onSame={(from) => { shell.same.current?.(from); return !!shell.same.current; }}>
         <ShellOf.Provider value={shell}>{children}</ShellOf.Provider>
@@ -146,7 +147,7 @@ export function Name({ game }: { game: SteamGame }) {
   const known = urls.map(seenOf).find(Boolean);
   return (
     <h1 className={known?.dark ? 'ga-name ga-glow' : 'ga-name'} aria-label={game.display_name} style={known?.ink ? { '--ink': known.ink } as object : undefined}>
-      <Picture key={`${game.appid}.${again}`} urls={urls} alt={game.display_name} onPicture={(img) => { if (lookAt(img)) seen((n) => n + 1); }} otherwise={<span className="ga-title">{game.display_name}</span>} />
+      <Picture key={`${game.appid}.${again}`} urls={urls} alt={game.display_name} onPicture={(img) => { void lookAt(img).then((news) => { if (news) seen((n) => n + 1); }); }} otherwise={<span className="ga-title">{game.display_name}</span>} />
     </h1>
   );
 }
@@ -266,7 +267,9 @@ export const Tile = memo(function Tile(p: TileProps) {
 });
 
 /** A button that shows its own focus, drawn like the mockup's. */
-export function Press({ className, name, label, preferred, grab, game, onPress, onX, onFocused, onLeft, children }: {
+export function Press({ className, colour, name, label, preferred, grab, game, onPress, onX, onFocused, onLeft, children }: {
+  /** Its background. */
+  colour?: string;
   /** What it is, when it only shows a drawing. */
   name?: string;
   /** The game it's about: ☰ opens its menu. */
@@ -279,6 +282,7 @@ export function Press({ className, name, label, preferred, grab, game, onPress, 
   return (
     <Focusable
       className={on ? `${className} ga-on` : className}
+      style={colour ? { background: colour } : undefined}
       noFocusRing
       preferredFocus={preferred}
       {...({ autoFocus: grab, role: 'button', 'aria-label': name } as object)}
