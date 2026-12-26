@@ -3,10 +3,10 @@ import { useState, type ReactNode } from 'react';
 import { artOf } from './art';
 import { badgeOf } from './games';
 import { GenreIcon } from './genres';
-import { Picture, PREFERRED_CHILD, Veil } from './parts';
+import { Picture, PREFERRED_CHILD, Thumb, Veil } from './parts';
 import { priceNow, type Like, type Price, type Sale } from './shop';
 import type { Spots } from './spots';
-import { menu, openStorePage, tagName } from './steam';
+import { gameNamed, menu, openStorePage, tagName } from './steam';
 
 export type Offered = { appid: number; name: string; art: string; tags?: number[] };
 
@@ -45,7 +45,7 @@ function Offer({ game, off, genre, now, grab, say, onFocused, onHide, children }
 function StoreRow<T extends Offered>({ id, className, name, all, spots, about, onHide, otherwise }: {
   id: string; className: string; name: string; all: T[]; spots: Spots; onHide?(x: T): void;
   /** `say`: with the name, for a screen reader; `beside`: next to the row's title, for the one selected last. */
-  about(x: T): { say: string; beside?: string; off?: number; genre?: number; price?: ReactNode };
+  about(x: T): { say: string; beside?: ReactNode; off?: number; genre?: number; price?: ReactNode };
   /** In place of the games, when there are none. */ otherwise: ReactNode;
 }) {
   const at = spots.inRow(id, all.map((x) => String(x.appid)));
@@ -54,7 +54,7 @@ function StoreRow<T extends Offered>({ id, className, name, all, spots, about, o
   const beside = now && about(now).beside;
   return (
     <div className={`${className} ga-${id}`} role="group" aria-label={name}>
-      <div className="ga-heading"><h1 className="ga-title">{name}</h1>{beside && <span>{beside}</span>}</div>
+      <div className="ga-heading"><h1 className="ga-title">{name}</h1>{beside}</div>
       {!all.length ? <div className="ga-note">{otherwise}</div> : (
         <Veil><Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
           {all.map((x) => {
@@ -76,11 +76,15 @@ export const OnSale = ({ all, spots, otherwise }: { all: Sale[]; spots: Spots; o
     about={(s) => ({ say: `${s.off}% off, ${s.price}`, off: s.off, price: <Prices of={s} /> })} />
 );
 
+function LikeGame({ appid, name }: { appid: number; name: string }) {
+  const game = gameNamed(appid);
+  return <span className="ga-like">Like {game && <Thumb key={appid} game={game} />}<span>{name}</span></span>;
+}
 /** Games to buy, like those played. */
 export const MightLike = ({ all, spots, onHide, otherwise }: { all: Like[]; spots: Spots; onHide(l: Like): void; otherwise: ReactNode }) => (
   <StoreRow id="likes" className="ga-gallery" name="You might like" all={all} spots={spots} onHide={onHide} otherwise={otherwise}
     about={(l) => {
       const [p, genre] = [priceNow(l.appid), badgeOf(l.tags)];
-      return { say: [genre && tagName(genre), p && `${p.off}% off, ${p.price}`].filter(Boolean).join(', '), beside: l.like && `Like ${l.like}`, genre, off: p?.off };
+      return { say: [genre && tagName(genre), p && `${p.off}% off, ${p.price}`].filter(Boolean).join(', '), beside: l.like && <LikeGame {...l.like} />, genre, off: p?.off };
     }} />
 );

@@ -185,7 +185,13 @@ export const gamesNotHere = (): SteamGame[] => ownedGames().filter((g) => !isIns
 /** Installed, and on storage that's there now. */
 export const canPlay = (g: SteamGame): boolean => isInstalled(g) && !removedGames.get().has(g.appid);
 
-export interface Earned { name: string; at: number; game: SteamGame }
+export interface Earned { name: string; at: number; game: SteamGame; /** The address of its picture. */ icon?: string }
+/** Steam's own picture of an achievement: on this device, or on its image servers. */
+export const ownPicture = (u: unknown): string | undefined => {
+  if (typeof u !== 'string' || !u) return undefined;
+  const full = tryIt(() => new URL(local(u)), null as any);
+  return full?.protocol === 'https:' && /(^|\.)(steamloopback\.host|steamstatic\.com)$/.test(full.hostname) ? full.href : undefined;
+};
 /** The achievement earned last in these games. Steam is asked one game at a time, so ask about few. */
 export async function latestAchievement(games: SteamGame[]): Promise<Earned | null> {
   let latest: Earned | null = null;
@@ -193,7 +199,7 @@ export async function latestAchievement(games: SteamGame[]): Promise<Earned | nu
     try {
       const r = await steam().SteamClient.Apps.GetMyAchievementsForApp(String(game.appid));
       for (const a of r?.data?.rgAchievements ?? []) {
-        if (a?.bAchieved && a.strName && a.rtUnlocked * 1000 > (latest?.at ?? 0)) latest = { name: a.strName, at: a.rtUnlocked * 1000, game };
+        if (a?.bAchieved && a.strName && a.rtUnlocked * 1000 > (latest?.at ?? 0)) latest = { name: a.strName, at: a.rtUnlocked * 1000, game, icon: ownPicture(a.strImage) };
       }
     } catch { /* without this game's */ }
   }

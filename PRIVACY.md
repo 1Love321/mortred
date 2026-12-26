@@ -34,8 +34,8 @@ not while a game runs, unless you check for updates yourself:
   - the latest update of a game you select on Home in the Stage Left layout, by its app ID.
 - **Steam's store** (`store.steampowered.com`): the public announcement of a sale that is on, for its picture.
 - **Steam's image servers** (`shared.akamai.steamstatic.com`, `clan.akamai.steamstatic.com` and the same on
-  `fastly.steamstatic.com`): the pictures of games and sales. Steam itself may also load artwork, or your profile picture,
-  that Game Atlas shows.
+  `fastly.steamstatic.com`): the pictures of games and sales. Steam itself may also load artwork, an
+  achievement's picture or your profile picture, that Game Atlas shows, from its other image servers.
 - **GitHub** (`github.com`, and `api.github.com` if that doesn't answer): the list of Game Atlas builds, at most once a day by itself or when
   you check for updates, and a public list of Steam's sale dates. Nothing about you or your games is in these requests.
   When you choose to update, Decky Loader downloads the new version from GitHub.

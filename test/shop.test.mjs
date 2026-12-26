@@ -254,7 +254,7 @@ test('what is kept shows at once after a restart, offline too, with its picture;
   assert.deepEqual(ranks().map((c) => c.length), [2, 4, 2]);
   assert.match($('.ga-entry img').getAttribute('src'), /^blob:/);
   await tab('You');
-  assert.match($('.ga-likes img').getAttribute('src'), /^blob:/);
+  assert.match($('.ga-likes .ga-offer img').getAttribute('src'), /^blob:/);
   await settle();
   assert.deepEqual(askedFor(), []);
   // After 7 hours prices and charts are asked again, the popular games aren't; a failure leaves what's kept.

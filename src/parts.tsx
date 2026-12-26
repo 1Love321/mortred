@@ -135,6 +135,12 @@ export function Picture({ urls, alt = '', otherwise, onShape, onPicture }: {
     onLoad={(onShape || onPicture) && ((e) => { onShape?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight); onPicture?.(e.currentTarget); })} /> : <>{otherwise}</>;
 }
 
+/** A small cover beside a game's name. Without any artwork it's a plain block, so names stay lined up. */
+export function Thumb({ game }: { game: SteamGame }) {
+  const urls = useMemo(() => posters(game), [game.appid]);
+  return <span className="ga-thumb"><Picture urls={urls} otherwise={null} /></span>;
+}
+
 /** The focused game's name: its logo, or the name in text when it has none. */
 export function Name({ game }: { game: SteamGame }) {
   const [again, look] = useState(0);
