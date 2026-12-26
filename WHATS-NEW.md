@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: The You tab shows the cover beside each game's name, the achievement's own picture, and an icon for each device figure
+
+## 1.1.7 · 2026-12-26
 - Fixed: After an update without a restart, the look of the older version could stay, so the accent colour and the glow behind dark logos didn't show
 
 ## 1.1.6 · 2026-12-26

@@ -518,6 +518,29 @@ test('the cards: A plays Pick up again and opens the page on the other two', asy
   assert.deepEqual(calls, [['page', '/library/app/1'], ['page', '/library/app/1'], ['run', '3', '', -1, 100]]);
 });
 
+test("the You tab's pictures: covers beside names, the achievement's own picture, and a trophy or a plain block without", async () => {
+  const at = Math.floor(Date.now() / 1000);
+  const earned = (strImage) => ({ 1: [{ bAchieved: true, strName: 'Storm Reader', rtUnlocked: at - 60, strImage }] });
+  const picture = 'https://cdn.steamstatic.com/steamcommunity/public/images/apps/1/a.jpg';
+  steam.earned = earned(picture);
+  await forYou(library());
+  assert.equal(document.querySelectorAll('.ga-bar .ga-thumb img').length, 2);
+  const cover = $('.ga-earned .ga-thumb');
+  assert.ok(cover.querySelector('img').getAttribute('alt') === '');
+  for (let i = 0; i < 9 && cover.querySelector('img'); i++) await act(() => cover.querySelector('img').dispatchEvent(new window.Event('error')));
+  assert.ok($('.ga-earned .ga-thumb') && !cover.querySelector('img')); // its space stays
+  assert.equal($('.ga-badge img').src, picture);
+  assert.equal(JSON.parse(localStorage.getItem('game-atlas.earned')).value.icon, picture);
+  await act(() => $('.ga-badge img').dispatchEvent(new window.Event('error')));
+  assert.ok($('.ga-badge svg') && !$('.ga-badge img'));
+  assert.equal(document.querySelectorAll('.ga-you .ga-thumb [tabindex], .ga-badge [tabindex]').length, 0);
+  await stop(plugin);
+  localStorage.removeItem('game-atlas.earned');
+  steam.earned = earned('https://elsewhere.example/a.jpg'); // not Steam's
+  await forYou(library());
+  assert.ok($('.ga-badge svg') && !$('.ga-badge img'));
+});
+
 test('an error in For You goes Home, removes it from the sidebar and says why; Home stays ours', async () => {
   localStorage.setItem('game-atlas.fail.For You', '1');
   await forYou(library());

@@ -26,7 +26,7 @@ export type Chart = (typeof CHARTS)[number];
 export type Charts = Record<Chart, Ranked[]>;
 
 /** One of the popular games to choose suggestions from; `good`: how many in a hundred reviews are good. */
-export interface Like { appid: number; name: string; art: string; tags: number[]; good: number; /** The game of the player it's most like. */ like?: string }
+export interface Like { appid: number; name: string; art: string; tags: number[]; good: number; /** The game of the player it's most like. */ like?: { appid: number; name: string } }
 
 const HOUR = 3_600_000;
 const SALES_OLD = 6 * HOUR;
@@ -109,7 +109,10 @@ export function likesFor(p: Played): Like[] {
   const shared = (l: Like) => l.tags.filter((t) => because.some((g) => g.store_tag!.includes(t))).length;
   return kept.filter((l) => !not.has(l.appid) && shared(l) >= 3).map((l) => ({ l, score: likes(l.tags) + (l.good - 80) / 50 }))
     .filter((x) => x.score > 1).sort((a, b) => b.score - a.score).slice(0, MOST_LIKES)
-    .map(({ l }) => ({ ...l, like: because.reduce((best, g) => (both(l, g) > both(l, best) ? g : best)).display_name }));
+    .map(({ l }) => {
+      const { appid, display_name: name } = because.reduce((best, g) => (both(l, g) > both(l, best) ? g : best));
+      return { ...l, like: { appid, name } };
+    });
 }
 
 /** Why there's nothing from the wishlist: a title, and what to do about it. */

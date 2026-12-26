@@ -4,22 +4,22 @@ import { hours, when, type SteamGame } from './games';
 import type { Device } from './device';
 import { useRested } from './Home';
 import { Kept } from './kept';
-import { Picture, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, Veil } from './parts';
+import { Picture, PREFERRED_CHILD, Press, Thumb, Tile, useBehind, useLive, useSettings, Veil } from './parts';
 import { goTo } from './Rail';
 import { mostPlayed, MIN_QUALIFYING, pickUpAgain, notPlayedYet, qualifying, type Played } from './recommend';
 import { settings } from './settings';
 import { storeSays, type Like } from './shop';
 import { leaveSpot, useSpots, type Spots } from './spots';
 import { MightLike } from './StoreRows';
-import { canPlay, downloads, gameNamed, install, installedApps, latestAchievement, menu, openDownloads, openGamePage, ownedGames, play, posters, type Earned } from './steam';
+import { canPlay, downloads, gameNamed, install, installedApps, latestAchievement, menu, openDownloads, openGamePage, ownedGames, ownPicture, play, posters, type Earned } from './steam';
 import { DeviceHealth, PowerByGame, powerGames } from './YourDevice';
 
 /** The latest achievement, to show at once. */
-const lastEarned = new Kept<{ name: string; at: number; appid: number }>('game-atlas.earned', (v) => typeof v?.name === 'string' && typeof v.at === 'number' && v.appid > 0);
+const lastEarned = new Kept<{ name: string; at: number; appid: number; icon?: string }>('game-atlas.earned', (v) => typeof v?.name === 'string' && typeof v.at === 'number' && v.appid > 0);
 function earnedBefore(): Earned | undefined {
   const e = lastEarned.get()?.value;
   const game = e && gameNamed(e.appid);
-  return game ? { name: e.name, at: e.at, game } : undefined;
+  return game ? { name: e.name, at: e.at, game, icon: ownPicture(e.icon) } : undefined;
 }
 
 const OWN = 'Owned, not played yet';
@@ -58,13 +58,15 @@ function NotPlayed({ all, spots, onPicked }: { all: SteamGame[]; spots: Spots; o
   );
 }
 
+const TROPHY = <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10v2h4v2a5 5 0 0 1-4.3 5A5 5 0 0 1 13 15.9V18h3v3H8v-3h3v-2.1A5 5 0 0 1 7.3 12 5 5 0 0 1 3 7V5h4zm0 4H5a3 3 0 0 0 2 2.8zm10 0v2.8A3 3 0 0 0 19 7z" /></svg>;
+
 function Cards({ played, again, most, spots, alone, take }: { played: Played; again: SteamGame | null; most: SteamGame[]; spots: Spots; /** Nothing else here can have the focus. */ alone: boolean; take: boolean }) {
   const [earned, setEarned] = useState<Earned | null | undefined>(earnedBefore); // undefined: still asking Steam
   useEffect(() => {
     let here = true;
     const recent = played.games.filter((g) => g.rt_last_time_played).sort((a, b) => b.rt_last_time_played! - a.rt_last_time_played!).slice(0, 5);
     latestAchievement(recent).then((e) => {
-      if (e) lastEarned.set({ name: e.name, at: e.at, appid: e.game.appid });
+      if (e) lastEarned.set({ name: e.name, at: e.at, appid: e.game.appid, icon: e.icon });
       if (here) setEarned((old) => e ?? old ?? null);
     });
     return () => { here = false; };
@@ -84,16 +86,17 @@ function Cards({ played, again, most, spots, alone, take }: { played: Played; ag
         <h2>Most played, last 2 weeks</h2>
         {most.map((g) => (
           <div key={g.appid} className="ga-bar">
-            <span>{g.display_name}</span><span>{hours(g.minutes_playtime_last_two_weeks!)}</span>
+            <Thumb game={g} /><span>{g.display_name}</span><span>{hours(g.minutes_playtime_last_two_weeks!)}</span>
             <i><i style={{ width: `${Math.max(2, (g.minutes_playtime_last_two_weeks! / top) * 100)}%` }} /></i>
           </div>
         ))}
       </Press>
     ),
     earned && (
-      <Press key="earned" game={earned.game} className="ga-card" label="Game page" {...at('earned')} grab={(alone && take) || spots.start === 'card:earned'} onPress={() => openGamePage(earned.game)}>
-        <h2>Latest achievement</h2><div className="ga-title">{earned.name}</div>
-        <p>{earned.game.display_name}, {when(earned.at)}</p>
+      <Press key="earned" game={earned.game} className="ga-card ga-earned" label="Game page" {...at('earned')} grab={(alone && take) || spots.start === 'card:earned'} onPress={() => openGamePage(earned.game)}>
+        <h2>Latest achievement</h2>
+        <div><div className="ga-badge"><Picture key={earned.icon} urls={earned.icon ? [earned.icon] : []} otherwise={TROPHY} /></div><div className="ga-title">{earned.name}</div></div>
+        <div><Thumb key={earned.game.appid} game={earned.game} /><p>{earned.game.display_name}, {when(earned.at)}</p></div>
       </Press>
     ),
   ].filter(Boolean);
