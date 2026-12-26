@@ -266,23 +266,26 @@ export const Tile = memo(function Tile(p: TileProps) {
 });
 
 /** A button that shows its own focus, drawn like the mockup's. */
-export function Press({ className, label, preferred, grab, game, onPress, onX, onFocused, children }: {
+export function Press({ className, name, label, preferred, grab, game, onPress, onX, onFocused, onLeft, children }: {
+  /** What it is, when it only shows a drawing. */
+  name?: string;
   /** The game it's about: ☰ opens its menu. */
   game?: SteamGame;
-  className: string; label?: string; preferred?: boolean; grab?: boolean; onPress(): void; onX?(): void; onFocused?(): void; children: ReactNode;
+  className: string; label?: string; preferred?: boolean; grab?: boolean; onPress(): void; onX?(): void; onFocused?(): void; onLeft?(): void; children: ReactNode;
 }) {
   const [on, setOn] = useState(false);
   const focus = () => { setOn(true); onFocused?.(); };
+  const leave = () => { setOn(false); onLeft?.(); };
   return (
     <Focusable
       className={on ? `${className} ga-on` : className}
       noFocusRing
       preferredFocus={preferred}
-      {...({ autoFocus: grab, role: 'button' } as object)}
+      {...({ autoFocus: grab, role: 'button', 'aria-label': name } as object)}
       onGamepadFocus={focus}
       onFocus={focus}
-      onGamepadBlur={() => setOn(false)}
-      onBlur={() => setOn(false)}
+      onGamepadBlur={leave}
+      onBlur={leave}
       onActivate={onPress}
       onOKActionDescription={label}
       onSecondaryButton={onX}

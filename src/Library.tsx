@@ -1,25 +1,29 @@
 import { Focusable } from '@decky/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lastShown } from './Backdrop';
-import { CHIPS, isInstalled, matches, short, type Chip, type SteamGame } from './games';
+import { genresOf, isInstalled, ofGenre, type SteamGame } from './games';
+import { ALL, GenreIcon } from './genres';
 import { Grid, SIX } from './Grid';
-import { PREFERRED_CHILD, Press, triggers, useBehind, useLive, useSame } from './parts';
+import { PREFERRED_CHILD, Press, useBehind, useLive, useSame } from './parts';
 import { goTo } from './Rail';
-import { buttons, loadLibrary, menu, missingParts, onGameClosed, openGamePage, play, removedGames, type Library as Loaded } from './steam';
+import { loadLibrary, menu, missingParts, onGameClosed, openGamePage, play, removedGames, tagName, type Library as Loaded } from './steam';
 
 /** Where the player was, for coming back from a game or its page. */
-const last = { category: 'all', chip: 'all' as Chip, appid: null as number | null };
+const last = { category: 'all', genre: ALL, appid: null as number | null };
 
 export function LibraryView({ library, removed }: { library: Loaded; removed: ReadonlySet<number> }) {
   const [category, setCategory] = useState(last.category);
-  const [chip, setChip] = useState<Chip>(last.chip);
-  /** Counts the times the grid takes the focus: on opening, and on a new category. Picking a chip leaves it on the chip. */
+  const [picked, setPicked] = useState(last.genre);
+  /** The genre in focus; null while the focus is elsewhere. */
+  const [over, setOver] = useState<number | null>(null);
+  /** Counts the times the grid takes the focus: on opening, and on a new category. Picking a genre leaves it on the genre. */
   const [grabs, setGrabs] = useState(1);
-  const names = useLive(buttons);
   const all = library.categories;
-  const index = Math.max(0, all.findIndex((c) => c.id === category));
-  const now = all[index];
-  const games = useMemo(() => now.games.filter((g) => matches(chip, g, library.isBeaten)), [library, now, chip]);
+  const now = all.find((c) => c.id === category) ?? all[0];
+  // From all games, so the row stays the same whatever the category.
+  const genres = useMemo(() => [ALL, ...genresOf(all[0].games)], [library]);
+  const genre = genres.includes(picked) ? picked : ALL;
+  const games = useMemo(() => (genre === ALL ? now.games : ofGenre(now.games, genre)), [now, genre]);
   const start = Math.max(0, games.findIndex((g) => g.appid === last.appid));
 
   /** The picture that was behind the page before, and it stays that. */
@@ -32,7 +36,6 @@ export function LibraryView({ library, removed }: { library: Loaded; removed: Re
     setCategory(id);
     setGrabs((n) => n + 1);
   };
-  const step = (by: number) => show(all[(index + by + all.length) % all.length].id);
   /** A on Library in the sidebar, while in the Library: all categories in one menu. */
   const choose = (from: EventTarget | null) => { menu('Library', all.map((c) => ({ name: c.name, now: c === now, pick: () => show(c.id) })), from); };
   useSame(choose);
@@ -40,22 +43,31 @@ export function LibraryView({ library, removed }: { library: Loaded; removed: Re
   const isAway = useCallback((g: SteamGame) => removed.has(g.appid), [removed]);
   const press = useCallback((g: SteamGame) => (canStart(g) ? play(g) : openGamePage(g)), [canStart]);
   const focused = useCallback((g: SteamGame) => { last.appid = g.appid; }, []);
-  const pick = (c: Chip) => { last.chip = c; last.appid = null; setChip(c); setGrabs(0); };
-  const many = (n: number) => `${short(n)} ${n === 1 ? 'game' : 'games'}`;
+  const pick = (id: number) => {
+    if (id === genre) return;
+    last.genre = id;
+    last.appid = null;
+    setPicked(id);
+    setGrabs(0);
+  };
+  const name = (id: number) => (id === ALL ? 'All genres' : tagName(id));
+  // With no game to go to, the picked genre takes the focus. It's made anew for that: only a new element can ask for it.
+  const grab = !games.length && grabs > 0;
   return (
-    <Focusable className="ga-lib" flow-children="column" onButtonDown={triggers(step)} onCancelButton={() => goTo('library', 'home')} onCancelActionDescription="Home">
-      <div className="ga-head">
-        <b className="ga-key">{names.l2}</b><h1 className="ga-title">{now.name}</h1><span>{many(games.length)}</span><b className="ga-key">{names.r2}</b>
+    <Focusable className="ga-lib" flow-children="column" onCancelButton={() => goTo('library', 'home')} onCancelActionDescription="Home">
+      <div className="ga-kinds">
+        <Focusable flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
+          {genres.map((id) => (
+            <Press key={id === genre && grab ? `${id} ${grabs}` : id} className={id === genre ? 'ga-kind ga-picked' : 'ga-kind'} name={name(id)} label="Show"
+              preferred={id === genre} grab={id === genre && grab} onPress={() => pick(id)}
+              onFocused={() => setOver(id)} onLeft={() => setOver((o) => (o === id ? null : o))}><GenreIcon tag={id} /></Press>
+          ))}
+        </Focusable>
+        <h1 className={now === all[0] ? 'ga-title' : 'ga-title ga-within'}>{now !== all[0] && <><span>{now.name}</span><i>·</i></>}<b>{name(over ?? genre)}</b></h1>
       </div>
-      <Focusable className="ga-chips" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
-        {CHIPS.map(([id, name]) => (
-          <Press key={id} className={id === chip ? 'ga-chip ga-picked' : 'ga-chip'} label="Show" preferred={id === chip}
-            grab={id === chip && !games.length && grabs > 0} onPress={() => pick(id)}>{name}</Press>
-        ))}
-      </Focusable>
-      <Grid key={`${now.id} ${chip} ${grabs}`} games={games} shape={SIX} start={start} grab={grabs > 0} isAway={isAway}
+      <Grid key={`${now.id} ${genre} ${grabs}`} games={games} shape={SIX} start={start} grab={grabs > 0} isAway={isAway}
         label={(g) => (canStart(g) ? 'Play' : 'Game page')} onFocusGame={focused} onA={press} onX={openGamePage}
-        empty={chip === 'all' ? 'No games here.' : `No games here under “${CHIPS.find(([id]) => id === chip)![1]}”.`} />
+        empty={genre === ALL ? 'No games here.' : `No ${name(genre)} games here.`} />
     </Focusable>
   );
 }

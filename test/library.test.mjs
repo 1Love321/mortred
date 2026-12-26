@@ -20,11 +20,14 @@ afterEach(async () => {
 });
 const begin = async (apps, change) => { resetSteam(apps); change?.(); plugin = await start(); await openLibrary(); };
 const names = () => tiles().map((t) => t.getAttribute('aria-label'));
-const title = () => $('.ga-head h1').textContent;
-const count = () => $('.ga-head span').textContent;
-const press = (button) => act(() => $('.ga-lib').press({ detail: { button }, stopPropagation() {} }));
-const L2 = 7, R2 = 8;
-const chip = (name) => act(() => [...document.querySelectorAll('.ga-chip')].find((c) => c.textContent === name).click());
+const title = () => $('.ga-kinds h1').textContent;
+const kinds = () => [...document.querySelectorAll('.ga-kind')];
+const kind = (name) => kinds().find((k) => k.getAttribute('aria-label') === name);
+const pickedKind = () => $('.ga-kind.ga-picked').getAttribute('aria-label');
+const kindNames = () => kinds().map((k) => k.getAttribute('aria-label'));
+/** The categories, from the menu that A on Library in the sidebar opens. */
+const offered = async () => { await act(() => $('.ga-item[aria-label="Library"]').click()); return steam.menu; };
+const category = async (name) => { const list = await offered(); await act(() => list.find((c) => c.name === name).pick()); };
 const button = (text) => [...document.querySelectorAll('#panel button')].find((b) => b.textContent.includes(text));
 const toggle = (name) => act(() => $(`#panel input[aria-label="${name}"]`).click());
 
@@ -32,39 +35,69 @@ test("our Library replaces Steam's, sorted by name", async () => {
   await begin([app(1, 1, { display_name: 'Zed' }), app(2, 1, { display_name: 'Abe' }), app(3, 1, { app_type: 1073741824 })]);
   assert.equal(steamHome.mounted, 0);
   assert.deepEqual(names(), ['Abe', 'Zed']);
-  assert.equal(count(), '2 games');
+  assert.equal(title(), 'All genres');
   assert.equal(document.activeElement.getAttribute('aria-label'), 'Abe');
 });
 
-test('L2 and R2 step through the categories, Updates only when there is one', async () => {
+test('the sidebar menu has the categories, Updates only when there is one; the triggers do nothing', async () => {
   await begin([app(1, 1), app(2, 1, { local_per_client_data: { installed: false } })], () => {
     window.collectionStore.userCollections = [{ id: 'uc-1', displayName: 'Cosy', visibleApps: [window.appStore.allApps[1]] }];
   });
-  const seen = [];
-  for (let i = 0; i < 5; i++) { seen.push(title()); await press(R2); }
-  assert.deepEqual(seen, ['All games', 'Installed', 'Favourites', 'Cosy', 'All games']);
-  await press(L2);
-  assert.equal(title(), 'All games');
+  assert.deepEqual((await offered()).map((c) => c.name), ['All games', 'Installed', 'Favourites', 'Cosy']);
+  await category('Cosy');
+  assert.equal(title(), 'Cosy·All genres');
+  assert.deepEqual(names(), ['Game 2']);
+  await act(() => $('.ga-lib').press?.({ detail: { button: 8 }, stopPropagation() {} }));
+  assert.equal(title(), 'Cosy·All genres');
   await leaveHome();
   window.appStore.allApps[0].local_per_client_data.display_status = 20;
   await openLibrary();
-  await press(R2); await press(R2);
-  assert.equal(title(), 'Updates');
-  await press(L2); await press(L2);
+  assert.deepEqual((await offered()).map((c) => c.name), ['All games', 'Installed', 'Updates', 'Favourites', 'Cosy']);
+  await category('All games');
 });
 
-test('chips: not played, in progress, beaten, Deck Verified', async () => {
-  const never = { rt_last_time_played: 0, minutes_playtime_forever: 0 };
-  await begin([app(1, 1), app(2, 1, never), app(3, 1), app(4, 1, { steam_deck_compat_category: 3 })], () => {
-    window.collectionStore.userCollections = [{ id: 'uc', displayName: 'Beaten!', visibleApps: [window.appStore.allApps[2]] }];
-    window.appAchievementProgressCache = { GetAchievementProgress: (id) => (id === 4 ? 100 : 20) };
+test('genres: only owned ones, in a fixed order, and a game is under each it has', async () => {
+  await begin([app(1, 1, { store_tag: [4231, 21] }), app(2, 1, { store_tag: [42804, 113] }), app(3, 1, { store_tag: [21, 1716, 122] }), app(4, 1, { store_tag: [4182] }), app(5, 1, { store_tag: undefined })]);
+  assert.deepEqual(kindNames(), ['All genres', 'tag21', 'tag122', 'tag1716']);
+  assert.equal(names().length, 5);
+  const show = async (name) => { await act(() => { kind(name).focus(); kind(name).click(); }); return names(); };
+  assert.deepEqual(await show('tag21'), ['Game 1', 'Game 3']);
+  assert.ok(document.activeElement === kind('tag21')); // picking leaves the focus on the row
+  assert.deepEqual(await show('tag122'), ['Game 1', 'Game 3']);
+  assert.deepEqual(await show('tag1716'), ['Game 2', 'Game 3']);
+  assert.equal(pickedKind(), 'tag1716');
+  // The name follows the focus, and is the picked one's again when the focus is on a game.
+  await act(() => kind('tag21').focus());
+  assert.equal(title(), 'tag21');
+  await act(() => tiles()[1].focus());
+  assert.equal(title(), 'tag1716');
+  // Kept when coming back from a game.
+  await leaveHome();
+  await openLibrary();
+  assert.equal(pickedKind(), 'tag1716');
+  assert.equal(document.activeElement.getAttribute('aria-label'), 'Game 3');
+  await act(() => kind('All genres').click());
+  assert.equal(names().length, 5);
+});
+
+test('more than eleven genres: those with the most games, still in the fixed order', async () => {
+  const tags = [19, 21, 122, 9, 599, 1664, 1774, 699, 701, 1667, 597, 1625, 1743];
+  await begin([...tags.map((t, i) => app(i + 1, 1, { store_tag: [t] })), ...tags.slice(2).map((t, i) => app(i + 50, 1, { store_tag: [t] }))]);
+  assert.deepEqual(kindNames(), ['All genres', ...tags.slice(2).map((t) => `tag${t}`)]);
+});
+
+test('a genre without games in the category says so, and the row takes the focus', async () => {
+  await begin([app(1, 1, { store_tag: [19] }), app(2, 1, { store_tag: [21] })], () => {
+    window.collectionStore.userCollections = [{ id: 'uc-1', displayName: 'Cosy', visibleApps: [window.appStore.allApps[1]] }];
   });
-  await chip('Not played'); assert.deepEqual(names(), ['Game 2']);
-  await chip('In progress'); assert.deepEqual(names(), ['Game 1']);
-  await chip('Beaten'); assert.deepEqual(names(), ['Game 3', 'Game 4']);
-  await chip('Deck Verified'); assert.deepEqual(names(), ['Game 4']);
-  await chip('All');
-  delete window.appAchievementProgressCache;
+  await act(() => kind('tag19').click());
+  await category('Cosy');
+  assert.equal($('.ga-empty').textContent, 'No tag19 games here.');
+  assert.equal(title(), 'Cosy·tag19');
+  assert.ok(document.activeElement === kind('tag19'));
+  await act(() => kind('All genres').click());
+  assert.deepEqual(names(), ['Game 2']);
+  await category('All games');
 });
 
 test('1,500 games: only a few rows are drawn, and the focused one always is', async () => {
@@ -80,7 +113,7 @@ test('1,500 games: only a few rows are drawn, and the focused one always is', as
   await openLibrary();
   assert.equal(document.activeElement.getAttribute('aria-label'), 'Game 0241');
   assert.ok($('.ga-grid').scrollTop > 1000);
-  await press(R2); await press(L2);
+  await category('Installed'); await category('All games'); // back to the first game
 });
 
 test('A plays an installed game and opens the page of one that is not; B goes Home', async () => {
@@ -96,14 +129,14 @@ test('A plays an installed game and opens the page of one that is not; B goes Ho
 test('games on a removed SD card stay, dimmed', async () => {
   steam.folders = [{ bIsMounted: false, vecApps: [{ nAppID: 2 }] }];
   await begin([app(1, 1), app(2, 1, { local_per_client_data: { installed: false } })]);
-  await press(R2);
-  assert.equal(title(), 'Installed');
+  await category('Installed');
+  assert.equal(title(), 'Installed·All genres');
   assert.deepEqual(names(), ['Game 1', 'Game 2']);
   assert.ok(tiles()[1].classList.contains('ga-away'));
   steam.folders = []; steam.deckyFetch = undefined;
   await say('folders');
   assert.deepEqual(names(), ['Game 1']);
-  await press(L2);
+  await category('All games');
 });
 
 test("a page under the Library, such as a game's, stays Steam's", async () => {
@@ -116,15 +149,6 @@ test("a page under the Library, such as a game's, stays Steam's", async () => {
   await openLibrary();
   assert.ok($('.ga-lib'));
   delete window.SteamUIStore;
-});
-
-test('button names match the device', async () => {
-  await begin(many(3));
-  assert.equal($('.ga-head .ga-key').textContent, 'L2');
-  await stop(plugin);
-  steam.cpu = 'AMD Ryzen Z1 Extreme';
-  await begin(many(3));
-  assert.equal($('.ga-head .ga-key').textContent, 'LT');
 });
 
 test("an error in our Library shows Steam's and leaves our Home alone", async () => {

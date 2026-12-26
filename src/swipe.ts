@@ -20,7 +20,7 @@ let last = 'none yet';
 /** For a bug report. */
 export const swipeReport = (): string => last;
 
-const SCROLLERS = '.ga-grid, .ga-row, .ga-chips';
+const SCROLLERS = '.ga-grid, .ga-row';
 
 /** The player asked for another page of ours. The one they're on is copied now, while it's surely there. */
 export function leaveFor(to: string, down: boolean): void {

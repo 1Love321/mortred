@@ -89,6 +89,21 @@ const [STORY_RICH, EXPLORATION] = [1742, 3834];
 export const badgeOf = (tags: number[] | undefined): number | undefined => genreOf(tags) ?? tags?.find((t) => t === STORY_RICH || t === EXPLORATION) ?? tags?.[0];
 export const genreTag = (g: SteamGame): number | undefined => genreOf(g.store_tag);
 
+/** The Library's genres in the order of its row, each with the tags it stands for; the first one names it. */
+const SHELVES: number[][] = [[19], [21], [122, 4231], [9], [599], [1664], [1774], [699], [701], [1667], [597], [1625], [1743], [1716, 42804], [1662], [3799], [1677]];
+const isOf = (tags: number[], g: SteamGame): boolean => !!g.store_tag?.some((t) => tags.includes(t));
+/** The genres there are games of; when that's too many, those with the most games. */
+export function genresOf(games: SteamGame[], max = 11): number[] {
+  const owned = SHELVES.map((tags) => ({ id: tags[0], n: games.filter((g) => isOf(tags, g)).length })).filter((s) => s.n);
+  const most = new Set([...owned].sort((a, b) => b.n - a.n).slice(0, max));
+  return owned.filter((s) => most.has(s)).map((s) => s.id);
+}
+/** A game is under every genre it has. */
+export const ofGenre = (games: SteamGame[], id: number): SteamGame[] => {
+  const tags = SHELVES.find((s) => s[0] === id) ?? [id];
+  return games.filter((g) => isOf(tags, g));
+};
+
 /** Steam's short description as plain text. */
 export function plain(text: string | null | undefined): string {
   const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -114,7 +129,7 @@ export interface Collection { id: string; name: string; games: SteamGame[] }
 
 const byName = (a: SteamGame, b: SteamGame) => (a.sort_as || a.display_name).localeCompare(b.sort_as || b.display_name, undefined, { numeric: true });
 
-/** What L2 and R2 step through: All, Installed, Updates when there is one, Favourites, then the player's own collections. */
+/** The Library's categories: All, Installed, Updates when there is one, Favourites, then the player's own collections. */
 export function categories(all: SteamGame[], favourites: SteamGame[], own: Collection[], removed: ReadonlySet<number>): Collection[] {
   const sorted = (list: SteamGame[]) => list.filter(isGame).sort(byName);
   const games = sorted(all);
@@ -128,11 +143,6 @@ export function categories(all: SteamGame[], favourites: SteamGame[], own: Colle
   ];
 }
 
-export type Chip = 'all' | 'new' | 'progress' | 'beaten' | 'verified';
-export const CHIPS: [Chip, string][] = [
-  ['all', 'All'], ['new', 'Not played'], ['progress', 'In progress'], ['beaten', 'Beaten'], ['verified', 'Deck Verified'],
-];
-
 const BEATEN = /^\W*(beaten|completed|finished)\W*$/i;
 /**
  * Steam doesn't record that a game was beaten. It counts as beaten when the player put it in a collection of their own called
@@ -140,17 +150,6 @@ const BEATEN = /^\W*(beaten|completed|finished)\W*$/i;
  */
 export function beatenGames(own: Collection[]): Set<number> {
   return new Set(own.filter((c) => BEATEN.test(c.name)).flatMap((c) => c.games.map((g) => g.appid)));
-}
-
-export function matches(chip: Chip, g: SteamGame, beaten: (g: SteamGame) => boolean): boolean {
-  const played = (g.minutes_playtime_forever ?? 0) > 0 || (g.rt_last_time_played ?? 0) > 0;
-  switch (chip) {
-    case 'new': return !played && !beaten(g);
-    case 'progress': return played && !beaten(g);
-    case 'beaten': return beaten(g);
-    case 'verified': return g.steam_deck_compat_category === 3;
-    default: return true;
-  }
 }
 
 /** The rows of the grid to draw: those on screen with some to spare, and always the focused one, so focus is never lost. */

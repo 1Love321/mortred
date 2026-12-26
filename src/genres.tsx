@@ -1,8 +1,9 @@
-/** Steam's tags as small drawings, in the style of the sidebar's. The name of the genre is in the row's heading. */
+/** Steam's tags as small drawings, in the style of the sidebar's. The name of the genre is written beside them. */
 const SWORD = 'M19 3h2v2L10 16l-2-2zM5 13l6 6M7 17l-4 4';
 const DICE = 'M4 4h16v16H4zM8.5 8.5v.1M15.5 8.5v.1M12 12v.1M8.5 15.5v.1M15.5 15.5v.1';
 const ROUND = 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z';
 const DRAWN: Record<number, string> = {
+  0: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', // All genres
   19: 'M13 2L4 14h6l-1 8 9-12h-6z', // Action
   21: `${ROUND}M15.5 8.5l-2 5-5 2 2-5z`, // Adventure
   122: SWORD, 4231: SWORD, // RPG, Action RPG
@@ -23,6 +24,8 @@ const DRAWN: Record<number, string> = {
   3834: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14', // Exploration
   1742: 'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14', // Story Rich
 };
+/** For the Library: no genre in particular. */
+export const ALL = 0;
 const TAG = 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01';
 export const GenreIcon = ({ tag }: { tag: number }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={DRAWN[tag] ?? TAG} /></svg>
