@@ -627,6 +627,27 @@ test('the accent colour: picked in the panel, at once on our pages, and kept', a
   assert.equal(colour('.ga-root'), '#7a5cff');
 });
 
+test("an older version's styles don't stay in the way after an update, nor does its leaving take ours", async () => {
+  const styles = () => [...document.querySelectorAll('#game-atlas-style')];
+  const old = () => { const el = document.createElement('style'); el.id = 'game-atlas-style'; el.textContent = '.ga-item.ga-now { background: #7a5cff; }'; return document.head.appendChild(el); };
+  old(); // left behind
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  const ours = () => styles().length === 1 && /var\(--accent\)/.test(styles()[0].textContent);
+  assert.ok(ours());
+  old(); // the old panel is drawn once more
+  await wait(10);
+  assert.ok(ours());
+  styles()[0].remove(); // the old version goes, and takes what it finds
+  await wait(10);
+  assert.ok(ours());
+  await stop(plugin);
+  plugin = null;
+  await wait(10);
+  assert.equal(styles().length, 0);
+});
+
 // ---- Other plugins and square artwork
 /** What Decky's afterPatch does to a page: call it, then let the plugin look in what it drew. */
 const wrapping = (look) => (route) => {

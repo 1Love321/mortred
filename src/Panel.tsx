@@ -1,5 +1,5 @@
 import { ButtonItem, Focusable, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
 import { ACCENTS, accentStyle } from './accent';
 import { artReport } from './art';
@@ -8,14 +8,13 @@ import { askDevice, deviceReport } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { logoReport } from './logo';
-import { barFound, PREFERRED_CHILD, Press, useLive, useSettings } from './parts';
+import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle } from './parts';
 import { newsReport } from './news';
 import { Privacy, WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
 import { LAYOUTS, settings } from './settings';
 import { shopReport, wishlistShared } from './shop';
 import { downloadsReport, missingParts, panelReady } from './steam';
-import { addStyle } from './style';
 import { swipeReport } from './swipe';
 import type { Updates } from './updates';
 
@@ -102,7 +101,8 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // for the diagnostics
   const { motion, font, text, layout, square, hidden, accent } = useSettings();
-  const styled = useCallback((el: HTMLElement | null) => { if (el) addStyle(el.ownerDocument); }, []);
+  const styled = useRef<HTMLDivElement>(null);
+  useStyle(styled);
   const version = `Game Atlas ${pkg.version}${(pkg as { beta?: boolean }).beta ? ' · Beta' : ''}`;
   // For us, not for the player: in Steam's console, when something changes.
   const logged = useRef('');

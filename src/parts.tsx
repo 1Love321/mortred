@@ -1,6 +1,6 @@
 import { Focusable } from '@decky/ui';
 import {
-  Component, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode,
+  Component, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject,
 } from 'react';
 import { timePlayed, type SteamGame } from './games';
 import { Backdrop } from './Backdrop';
@@ -14,7 +14,7 @@ import { lookAt, seenOf } from './logo';
 import { genre, posters, type Live } from './steam';
 import { Status } from './Status';
 import { isSquare, sawShape } from './shapes';
-import { addStyle, barIsClear, findBar, restoreBar, watchSteamPage, watchSteamTime, type Bar } from './style';
+import { barIsClear, findBar, keepStyle, restoreBar, watchSteamPage, watchSteamTime, type Bar } from './style';
 
 export const [MAINTAIN_Y, PREFERRED_CHILD] = [3, 4]; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
@@ -22,6 +22,9 @@ const SETTLED_MS = 5000;
 
 export const useLive = <T,>(live: Live<T>): T => useSyncExternalStore(live.subscribe, live.get);
 export const useSettings = () => useSyncExternalStore(settings.subscribe, settings.get);
+
+/** Our styles, in the page this is drawn in. */
+export const useStyle = (el: RefObject<HTMLElement | null>): void => useLayoutEffect(() => (el.current ? keepStyle(el.current.ownerDocument) : undefined), []);
 
 /** For testers: how many more times a screen fails when it's drawn. Kept, so it can also fail after a restart. */
 const failKey = (screen: string) => `game-atlas.fail.${screen}`;
@@ -78,7 +81,7 @@ export function Root({ page, rooted, children }: { page: PageId; rooted: boolean
   const el = useRef<HTMLDivElement>(null);
   const [bar, setBar] = useState(lastBar);
   const [twice, setTwice] = useState(false);
-  useLayoutEffect(() => { if (el.current) addStyle(el.current.ownerDocument); }, []);
+  useStyle(el);
   // Steam's bottom bar may not be drawn yet when we are, and it can be drawn anew. Before the first paint, so it doesn't flash between our pages.
   useLayoutEffect(() => {
     const page = el.current!.ownerDocument;

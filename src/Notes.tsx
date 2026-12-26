@@ -1,12 +1,11 @@
 import { ButtonItem, Focusable, ModalRoot, Navigation, PanelSectionRow, showModal } from '@decky/ui';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import pkg from '../package.json';
 import notes from '../WHATS-NEW.md';
 import { accentStyle } from './accent';
-import { useSettings } from './parts';
+import { useSettings, useStyle } from './parts';
 import { storage } from './settings';
 import { openWeb } from './steam';
-import { addStyle } from './style';
 
 /** Which version's notes were opened last. */
 const seen = storage('game-atlas.notes-seen');
@@ -58,7 +57,8 @@ function PrivacyText({ close }: { close?(): void }) {
 type Text = (p: { close?(): void }) => ReactNode;
 function Page({ title, text: Text, close }: { title: string; text: Text; close?(): void }) {
   const { font, text, accent } = useSettings();
-  const styled = useCallback((el: HTMLElement | null) => { if (el) addStyle(el.ownerDocument); }, []);
+  const styled = useRef<HTMLDivElement>(null);
+  useStyle(styled);
   return (
     <div ref={styled} className={`ga-notes${font === 'bitcount' ? ' ga-bitcount' : ''}`} style={{ '--t': text / 100, ...accentStyle(accent) } as object}>
       <h1>{title}</h1>

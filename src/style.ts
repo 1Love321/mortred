@@ -338,16 +338,28 @@ export const css = `
 `;
 
 const ID = 'game-atlas-style';
-const pages = new Set<Document>();
+const mine = new Map<Document, HTMLStyleElement>();
+let over = false;
 
-/** Puts the styles in the page our screens are drawn in: Steam's window, not the one plugins run in. */
-export function addStyle(page: Document): void {
-  if (page.getElementById(ID)) return;
-  const el = page.createElement('style');
+/** Puts the styles in the page our screens are drawn in: Steam's window, not the one plugins run in. Another version's go: after an
+ * update without a restart they can still be there, and ours would never show. */
+function addStyle(page: Document): void {
+  if (over) return;
+  const el = mine.get(page) ?? page.createElement('style');
+  page.querySelectorAll(`#${ID}`).forEach((other) => { if (other !== el) other.remove(); });
+  if (el.isConnected) return;
   el.id = ID;
   el.textContent = css;
   page.head.appendChild(el);
-  pages.add(page);
+  mine.set(page, el);
+}
+/** Adds the styles, and again when another version takes them away as it goes. Returns how to stop looking. */
+export function keepStyle(page: Document): () => void {
+  addStyle(page);
+  const Watch = (page.defaultView as any)?.MutationObserver;
+  const changes: MutationObserver | null = Watch ? new Watch(() => addStyle(page)) : null;
+  changes?.observe(page.head, { childList: true });
+  return () => changes?.disconnect();
 }
 export interface Bar { colour: string; /** How much of our page it covers; null: not known. */ height: number | null; /** See-through, with our page under it. */ clear?: boolean }
 
@@ -490,7 +502,11 @@ export function findBar(root: HTMLElement): Bar | null {
     return bar;
   } catch { return null; }
 }
+/** The plugin is going: only our own styles, and nothing adds them again. */
 export function removeStyle(): void {
-  pages.forEach((p) => p.getElementById(ID)?.remove());
-  pages.clear();
+  over = true;
+  mine.forEach((el) => el.remove());
+  mine.clear();
 }
+/** The plugin starts. */
+export function startStyle(): void { over = false; }
