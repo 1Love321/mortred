@@ -1,0 +1,198 @@
+import { Focusable } from '@decky/ui';
+import { useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
+import { description, keptDescription } from './details';
+import { focusIndex, type SteamGame } from './games';
+import { FOUR, Grid, rowsSeen, SIX, type GridShape } from './Grid';
+import { Infos } from './Infos';
+import { toInstall } from './recommend';
+import type { Layout, NotForMe } from './settings';
+import { mostlySquare } from './shapes';
+import { goTo } from './Rail';
+import { Facts, Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, Veil } from './parts';
+import {
+  downloads, gamesNotHere, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, play,
+} from './steam';
+
+const LOAD_TRIES = 40; // 20 s
+const REST_MS = 250;
+
+/** The game focused last, for coming back from a game, its page, or sleep, and for another layout. */
+let lastApp: number | null = null;
+/** Each layout's own place, for when it doesn't show that game. */
+const places: Partial<Record<Layout, number>> = {};
+
+/** The value, once it has stopped changing for a moment: the picture and text wait until the player rests on a game. */
+export function useRested<T>(value: T): T {
+  const [rested, setRested] = useState(value);
+  useEffect(() => {
+    if (value === rested) return;
+    const timer = setTimeout(() => setRested(value), REST_MS);
+    return () => clearTimeout(timer);
+  }, [value]);
+  return rested;
+}
+
+function About({ game, more = false }: { game: SteamGame; more?: boolean }) {
+  const rested = useRested(game);
+  const [text, setText] = useState({ appid: 0, text: '' });
+  useEffect(() => {
+    let here = true;
+    description(rested).then((t) => { if (here) setText({ appid: rested.appid, text: t }); });
+    return () => { here = false; };
+  }, [rested.appid]);
+  return (
+    <>
+      <Name game={game} />
+      <Facts game={game} />
+      <p className="ga-text">{text.appid === game.appid ? text.text : keptDescription(game.appid)}</p>
+      {more && <Infos game={game} />}
+    </>
+  );
+}
+
+function Row({ games, start, now, on, onFocus, onLeave }: {
+  games: SteamGame[]; start: number; now: SteamGame; on: boolean; onFocus(g: SteamGame): void; onLeave(): void;
+}) {
+  const focus = useCallback((g: SteamGame, tile: HTMLElement | null) => {
+    onFocus(g);
+    // Gliding is for the next tile. With the D-pad held it falls behind, so a tile that's out of sight is shown at once.
+    const at = tile?.getBoundingClientRect();
+    const width = tile?.ownerDocument.defaultView?.innerWidth ?? 0;
+    const near = !!at && at.left > -at.width && at.right < width + at.width;
+    tile?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: near ? 'smooth' : 'auto' });
+  }, [onFocus]);
+  return (
+    <Veil>
+      <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}
+        onBlur={(e: FocusEvent) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }}>
+        {games.map((g, i) => (
+          <Tile key={g.appid} game={g} on={on && g === now} preferred={g === now} grab={i === start} aLabel="Play"
+            onFocusGame={focus} onA={play} onX={openGamePage} />
+        ))}
+      </Focusable>
+    </Veil>
+  );
+}
+
+/** The four layouts. The same game and details, arranged in another way. */
+function Games({ games, more, layout, square }: { games: SteamGame[]; /** Not installed. */ more: SteamGame[]; layout: Layout; square: boolean }) {
+  const [start] = useState(() => { // focus is taken once, on opening
+    const at = games.findIndex((g) => g.appid === lastApp);
+    return at >= 0 ? at : focusIndex(games, places[layout] ?? null);
+  });
+  const [picked, setPicked] = useState(games[start].appid);
+  const [inTiles, setInTiles] = useState(true);
+  const game = games.find((g) => g.appid === picked) ?? games[0];
+  useBehind(useRested(game));
+  const focus = useCallback((g: SteamGame) => {
+    lastApp = places[layout] = g.appid;
+    setPicked(g.appid);
+    setInTiles(true);
+  }, [layout]);
+  const leave = () => setInTiles(false);
+  const row = <Row games={games} start={start} now={game} on={inTiles} onFocus={focus} onLeave={leave} />;
+  const about = <div className="ga-about"><About game={game} more={layout === 'stage'} /></div>;
+  const { apps: coming } = useLive(downloads);
+  const isMore = (g: SteamGame) => more.includes(g);
+  const isComing = (g: SteamGame) => coming.includes(g.appid);
+  const press = (g: SteamGame) => (!isMore(g) ? play(g) : isComing(g) ? openDownloads() : install(g));
+  const grid = (shape: GridShape) => (
+    <Grid games={games} shape={shape} square={square && layout === 'stage'} start={start} grab empty="" label={(g) => (!isMore(g) ? 'Play' : isComing(g) ? 'Downloads' : 'Install')}
+      tag={(g) => (isMore(g) ? (isComing(g) ? 'Installing' : '') : undefined)} onFocusGame={focus} onA={press} onX={openGamePage} />
+  );
+  const page = {
+    shelf: () => <div className="ga-page">{row}{about}</div>,
+    footlights: () => <div className="ga-page">{about}{row}</div>,
+    wall: () => (
+      <div className="ga-page">
+        <div className="ga-strip"><Name game={game} /><Facts game={game} /></div>
+        {grid(SIX)}
+      </div>
+    ),
+    stage: () => <div className="ga-page">{about}<div className="ga-side">{grid(FOUR)}</div></div>,
+  }[layout];
+  return <div className={`ga-home ga-${layout}`}>{page()}</div>;
+}
+
+/** As many as there are free places in the rows that show for half or more. */
+function gamesToInstall(installed: number, rows: number, hidden: NotForMe[]): SteamGame[] {
+  const free = FOUR.columns * rows - installed;
+  if (!installed || free <= 0) return [];
+  try { return toInstall({ ...loadPlayed(), hidden }, gamesNotHere(), free); } catch (e) { console.error('[Game Atlas] games to install', e); return []; }
+}
+
+/** Steam has no installed games. The page fills by itself: the next look finds them. */
+function None() {
+  return (
+    <Focusable className="ga-none">
+      <h1 className="ga-title">No games installed</h1>
+      <div>Install a game from your library and it shows here.</div>
+      <Press className="ga-button ga-main" label="Open" grab onPress={() => goTo('home', 'library')}>Open Library</Press>
+    </Focusable>
+  );
+}
+
+/** What stops our Home from showing although it's on; for the panel. */
+export const status = { seen: false, waiting: '' };
+
+const showsAll = (layout: Layout) => layout === 'wall' || layout === 'stage';
+
+function read(layout: Layout): SteamGame[] | null {
+  try {
+    const missing = missingParts();
+    status.waiting = missing.length ? `This version of Steam doesn't offer ${missing.join(', ')}.` : '';
+    return missing.length ? null : loadGames(showsAll(layout));
+  } catch (e) {
+    console.error('[Game Atlas] games', e);
+    status.waiting = "Steam's game list couldn't be read.";
+    return null;
+  }
+}
+
+export interface HomeGames { games: SteamGame[]; more: SteamGame[]; turn: string; layout: Layout; square: boolean }
+
+/** Home's games, while it's `active`. Null while ours isn't ready: Steam's own shows then, drawn exactly as Steam made it, and it isn't
+ * loaded at all while ours is up, so the controller can't reach it. */
+export function useHome(active: boolean): HomeGames | null {
+  const { layout, square, hidden } = useSettings();
+  const most = useLive(mostlySquare);
+  const rows = useLive(rowsSeen) || (square || most ? 4 : 3); // a handheld's, until the page has been measured
+  const [again, look] = useState(0);
+  const apps = useLive(installedApps); // a game was installed or uninstalled
+  // Steam's folders list a game from the start of its download; that it's done shows as the queue changes, with the mark a moment later.
+  const queue = useLive(downloads).apps.join();
+  useEffect(() => {
+    if (!active || layout !== 'stage') return;
+    const timer = setTimeout(() => look((n) => n + 1), 3000);
+    return () => clearTimeout(timer);
+  }, [queue]);
+  // Read together with the layout, so a layout is never drawn with another one's games.
+  const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps]);
+  const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, rows, hidden) : []), [games, layout, rows, hidden]);
+  // With games to install on it, the page starts anew when one has been: its tile moves, and the focus with it.
+  const turn = `${layout} ${more.length ? games.length : 'full'}`;
+  const [none, setNone] = useState(false);
+  if (active) status.seen = true;
+
+  // Right after Steam starts its library isn't loaded yet: look again for a while. Only a loaded library can be empty.
+  useEffect(() => {
+    if (!active || games.length) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const found = read(layout);
+      if (found?.length) { look((n) => n + 1); setNone(false); }
+      else if (++tries >= LOAD_TRIES && found && libraryLoaded()) setNone(true);
+      if (found?.length || (tries >= LOAD_TRIES && !(found && libraryLoaded()))) clearInterval(timer);
+    }, none ? 5000 : 500);
+    return () => clearInterval(timer);
+  }, [active, games.length, none]);
+
+  // A game that just closed moves to the front.
+  useEffect(() => (active ? onGameClosed(() => look((n) => n + 1)) : undefined), [active]);
+
+  if (!active || (!games.length && !none)) return null;
+  return { games, more, turn, layout, square };
+}
+
+export const HomeView = ({ home: { games, more, turn, layout, square } }: { home: HomeGames }) =>
+  (games.length ? <Games key={turn} games={more.length ? [...games, ...more] : games} more={more} layout={layout} square={square} /> : <None />);

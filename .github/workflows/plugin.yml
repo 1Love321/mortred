@@ -1,0 +1,104 @@
+# Every push that changes the plugin builds a higher version and replaces the ZIP in the one "steamos-beta" pre-release,
+# so the tester's link never changes. Stable versions are normal releases: run this by hand with "stable" ticked.
+name: SteamOS plugin
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['docs/**', 'CLAUDE.md', 'README.md', 'PRIVACY.md']
+  pull_request:
+    paths-ignore: ['docs/**', 'CLAUDE.md', 'README.md', 'PRIVACY.md']
+
+  workflow_dispatch:
+    inputs:
+      stable:
+        description: Publish this as a stable release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-${{ github.event_name }}
+
+jobs:
+  build:
+    name: Build, test and publish the beta
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the steamos-beta pre-release
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none # the history without old files; what's needed is fetched
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      # The tag is on the commit of the last beta.
+      - name: The notes say what changed
+        run: |
+          if git rev-parse -q --verify "refs/tags/steamos-beta^{commit}" > /dev/null; then node notes.mjs check steamos-beta
+          else echo "No earlier build to compare with."; fi
+      - name: Stamp the build version
+        run: |
+          version="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").${{ github.run_number }}"
+          npm version "$version" --no-git-tag-version --allow-same-version > /dev/null
+          node notes.mjs stamp "$version"
+          [ "${{ inputs.stable }}" = true ] || npm pkg set beta=true --json
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Build version: $version"
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - run: ./package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GameAtlas-SteamOS-${{ env.VERSION }}
+          path: out/GameAtlas-SteamOS.zip
+
+      - name: Publish the stable release
+        if: inputs.stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          node notes.mjs page > notes.md
+          gh release create "steamos-v$VERSION" out/GameAtlas-SteamOS.zip --latest=false --target ${{ github.sha }} \
+            --title "Game Atlas for SteamOS $VERSION" --notes-file notes.md
+
+      - name: Replace the beta
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Game Atlas for SteamOS, beta $VERSION"
+          { node notes.mjs page; echo; echo "Built from ${{ github.sha }} (${{ github.ref_name }})."; } > notes.md
+          if gh release view steamos-beta > /dev/null 2>&1; then
+            gh release upload steamos-beta out/GameAtlas-SteamOS.zip --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/steamos-beta" -f sha=${{ github.sha }} -F force=true > /dev/null \
+              || echo "::notice::The steamos-beta tag stays on an older commit; the ZIP is new."
+            gh release edit steamos-beta --prerelease --title "$title" --notes-file notes.md
+          else
+            gh release create steamos-beta out/GameAtlas-SteamOS.zip --prerelease --target ${{ github.sha }} \
+              --title "$title" --notes-file notes.md
+          fi
+
+      # The plugin looks here for a newer version: a file has no request limit, GitHub's API does.
+      - name: List the builds for the update check
+        if: github.event_name == 'push' || inputs.stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[]' | jq -s -c '[.[]
+            | select((.tag_name | startswith("steamos-")) and (.draft | not))
+            | {tag_name, name, assets: [.assets[] | select(.name == "GameAtlas-SteamOS.zip") | {name, browser_download_url, digest}]}]' > updates.json
+          cat updates.json
+          grep -q "$VERSION" updates.json
+          gh release upload steamos-beta updates.json --clobber
+          # When Steam's sales are. The plugin reads this file, so new dates reach everyone without an update.
+          gh release upload steamos-beta sales.json --clobber
