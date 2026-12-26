@@ -1,6 +1,10 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: A row of genre icons at the top of the Library: pick one to see only those games
+- Better: The Library starts higher, without its title, the filters under it and L2/R2. To change category, press A on Library in the sidebar
+
+## 1.1.3 · 2026-12-26
 - Better: Dark game logos on Home have a soft glow, so you can read them
 
 ## 1.1.2 · 2026-12-26

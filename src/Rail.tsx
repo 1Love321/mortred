@@ -100,7 +100,7 @@ export function Rail({ page, rooted, onSame, children }: {
   const left = useRef({ at: -1e9, held: false });
 
   const back = () => {
-    const el = was.current?.isConnected ? was.current : content.current?.querySelector<HTMLElement>('.ga-tile, .ga-button, .ga-chip');
+    const el = was.current?.isConnected ? was.current : content.current?.querySelector<HTMLElement>('.ga-tile, .ga-button, .ga-kind');
     inRail.current = false;
     el?.focus();
   };

@@ -351,7 +351,7 @@ test('A on Library while in the Library offers its categories', async () => {
   await act(() => item('Library').click());
   assert.deepEqual(steam.menu.map((m) => m.name), ['All games', 'Installed', 'Favourites']);
   await act(() => steam.menu[1].pick());
-  assert.equal($('.ga-head h1').textContent, 'Installed');
+  assert.equal($('.ga-kinds h1').textContent, 'Installed·All genres');
   await act(() => steam.menu[0].pick());
 });
 
@@ -683,10 +683,6 @@ test('large numbers are short: hours and the number of games', async () => {
     assert.equal($('.ga-facts').textContent, text);
     await stop(plugin);
   }
-  resetSteam(many(1234));
-  plugin = await start();
-  await openLibrary();
-  assert.match($('.ga-head').textContent, /1\.2k games/);
 });
 
 test("Steam's bottom bar is see-through while our page is up, and Steam's own again after", async () => {
