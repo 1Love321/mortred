@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Better: Long prices in Buzz are as large as the rest of the text
+
+## 1.1.1 · 2026-12-26
 - New: Privacy in the Game Atlas panel says what stays on your device and what Game Atlas connects to
 
 ## 1.0.41 · 2026-12-26

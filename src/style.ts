@@ -257,8 +257,12 @@ export const css = `
 .ga-rank { flex: none; min-width: calc(var(--u) * 32); text-align: center; font-size: calc(var(--u) * 32 * var(--m)); }
 .ga-shot { flex: none; position: relative; width: calc(var(--u) * 96); height: calc(var(--u) * 64); border-radius: calc(var(--u) * 8); overflow: hidden; background: #1c2430; }
 .ga-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ga-says { flex: 1 1 0; min-width: 0; } .ga-says span { display: block; overflow: hidden; text-overflow: ellipsis; } .ga-says span + span { color: #c4cad6; } .ga-says .ga-long { font-size: .82em; line-height: 1.46; } .ga-top1 .ga-says .ga-long { font-size: inherit; line-height: inherit; }
-.ga-large .ga-entry { gap: calc(var(--u) * 12); } .ga-large .ga-entry:not(.ga-top1) .ga-shot { width: calc(var(--u) * 72); }
+.ga-says { flex: 1 1 0; min-width: 0; } .ga-says span { display: block; overflow: hidden; text-overflow: ellipsis; } .ga-says span + span { color: #c4cad6; }
+/* The mark is on the name's line, so a long price has the whole width below it. */
+.ga-entry:not(.ga-top1) { display: grid; grid-template: 1fr 1fr / auto auto minmax(0, 1fr) auto; gap: 0 calc(var(--u) * 16); } .ga-entry:not(.ga-top1) > * { grid-row: 1 / 3; }
+.ga-entry:not(.ga-top1) .ga-says { display: contents; } .ga-entry:not(.ga-top1) .ga-says span { grid-area: 1 / 3; align-self: end; min-width: 0; } .ga-entry:not(.ga-top1) .ga-says span + span { grid-area: 2 / 3 / 3 / 5; align-self: start; }
+.ga-entry:not(.ga-top1) .ga-mark { grid-area: 1 / 4; align-self: end; }
+.ga-large .ga-entry { column-gap: calc(var(--u) * 12); } .ga-large .ga-entry:not(.ga-top1) .ga-shot { width: calc(var(--u) * 72); }
 .ga-mark { flex: none; display: flex; color: #c4cad6; } .ga-mark svg { width: calc(var(--u) * 32 * var(--m)); height: calc(var(--u) * 32 * var(--m)); } .ga-mark .ga-up { color: #b8f25c; }
 .ga-entry.ga-top1 { position: relative; flex-basis: calc(var(--u) * 200); border-radius: calc(var(--u) * 14); transition: transform .15s; }
 .ga-entry.ga-top1.ga-on { z-index: 1; transform: scale(1.03); }
