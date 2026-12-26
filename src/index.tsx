@@ -15,7 +15,7 @@ import { ourPages, type PageId } from './Rail';
 import { followSessions } from './sessions';
 import { settings, storage } from './settings';
 import { followSteam, gameRunning, missingParts } from './steam';
-import { removeStyle } from './style';
+import { removeStyle, startStyle } from './style';
 import { Updates } from './updates';
 
 const MOST_MOVES = 10;
@@ -56,6 +56,7 @@ function replace(path: string, name: string, Ours: ComponentType<ScreenProps>, s
 }
 
 export default definePlugin(() => {
+  startStyle();
   const unfollow = followSteam();
   const unrecord = followSessions(gameRunning.get);
   const untell = followPlaying();
@@ -79,6 +80,7 @@ export default definePlugin(() => {
     icon: <PlainIcon />,
     content: <Panel screens={screens} forYou={forYou} updates={updates} />,
     onDismount() {
+      removeStyle(); // first: whatever goes wrong below, the next version starts clean
       clearTimeout(first);
       letGo();
       close();
@@ -88,7 +90,6 @@ export default definePlugin(() => {
       forYou.unload();
       screens.forEach((s) => s.unload());
       unwatch.forEach((stop) => stop());
-      removeStyle();
     },
   };
 });

@@ -170,7 +170,6 @@ export const css = `
 .ga-note-head .ga-note-here { font-size: calc(var(--u) * 24 * var(--t)); padding: calc(var(--u) * 4) calc(var(--u) * 14); border-radius: calc(var(--u) * 8); background: #b8f25c; color: #0b0e13; line-height: 1.2; }
 .ga-note-line { display: flex; gap: calc(var(--u) * 16); } .ga-note-line span:first-child { flex: none; width: calc(var(--u) * 104 * var(--t)); color: #7fc0ea; } .ga-note-line .ga-up:first-child { color: #b8f25c; }
 /* The panel is as wide as Steam makes it, so its sizes are plain ones. */
-.ga-brand { display: flex; align-items: center; gap: 14px; padding: 0 16px 14px; font-size: 26px; line-height: 1.2; color: #f4f7fa; } .ga-brand svg { flex: none; width: 57px; height: 57px; }
 .ga-accent { padding: 10px 0; } .ga-accent > div:first-child { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; } .ga-accent > div:first-child span { color: #c4cad6; }
 .ga-swatches { display: flex; justify-content: space-between; gap: 6px; padding: 4px 5px; }
 .ga-swatch { flex: 0 1 40px; min-width: 0; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; outline: none; transition: transform .12s ease; }
@@ -339,16 +338,28 @@ export const css = `
 `;
 
 const ID = 'game-atlas-style';
-const pages = new Set<Document>();
+const mine = new Map<Document, HTMLStyleElement>();
+let over = false;
 
-/** Puts the styles in the page our screens are drawn in: Steam's window, not the one plugins run in. */
-export function addStyle(page: Document): void {
-  if (page.getElementById(ID)) return;
-  const el = page.createElement('style');
+/** Puts the styles in the page our screens are drawn in: Steam's window, not the one plugins run in. Another version's go: after an
+ * update without a restart they can still be there, and ours would never show. */
+function addStyle(page: Document): void {
+  if (over) return;
+  const el = mine.get(page) ?? page.createElement('style');
+  page.querySelectorAll(`#${ID}`).forEach((other) => { if (other !== el) other.remove(); });
+  if (el.isConnected) return;
   el.id = ID;
   el.textContent = css;
   page.head.appendChild(el);
-  pages.add(page);
+  mine.set(page, el);
+}
+/** Adds the styles, and again when another version takes them away as it goes. Returns how to stop looking. */
+export function keepStyle(page: Document): () => void {
+  addStyle(page);
+  const Watch = (page.defaultView as any)?.MutationObserver;
+  const changes: MutationObserver | null = Watch ? new Watch(() => addStyle(page)) : null;
+  changes?.observe(page.head, { childList: true });
+  return () => changes?.disconnect();
 }
 export interface Bar { colour: string; /** How much of our page it covers; null: not known. */ height: number | null; /** See-through, with our page under it. */ clear?: boolean }
 
@@ -491,7 +502,11 @@ export function findBar(root: HTMLElement): Bar | null {
     return bar;
   } catch { return null; }
 }
+/** The plugin is going: only our own styles, and nothing adds them again. */
 export function removeStyle(): void {
-  pages.forEach((p) => p.getElementById(ID)?.remove());
-  pages.clear();
+  over = true;
+  mine.forEach((el) => el.remove());
+  mine.clear();
 }
+/** The plugin starts. */
+export function startStyle(): void { over = false; }
