@@ -39,7 +39,7 @@ function Entry({ chart, game: g, rank, spots }: { chart: Chart; game: Ranked; ra
       onMenuButton={(e?: any) => { menu(g.name, [{ name: 'Store page', pick: open }], e?.currentTarget ?? null); }} onMenuActionDescription="Menu">
       <b className="ga-rank">{rank === 1 ? '#1' : rank}</b>
       <div className="ga-shot"><Picture urls={urls} otherwise={null} /></div>
-      <div className="ga-says"><span>{g.name}</span><span className={text.length > 14 ? 'ga-long' : undefined}>{text}</span></div>
+      <div className="ga-says"><span>{g.name}</span><span>{text}</span></div>
       <div className="ga-mark">{mark}</div>
     </Focusable>
   );
