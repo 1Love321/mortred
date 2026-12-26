@@ -39,8 +39,6 @@ export const css = `
 /* Both fonts sit high on their line, and Bitcount's digits have their space on the right. */
 .ga-count { padding-top: .18em; }
 .ga-bitcount .ga-count { padding-top: .27em; padding-left: calc(var(--u) * 8 + .16em); }
-.ga-key { flex: none; padding: 0 calc(var(--u) * 10); min-width: calc(var(--u) * 36); box-sizing: border-box; border-radius: calc(var(--u) * 8); background: #e3e8ee; color: #0b0e13;
-  font-size: max(12px, var(--u) * 22 * (.5 + .5 * var(--t))); line-height: 1.6; text-align: center; }
 
 .ga-tile { flex: none; border-radius: calc(var(--u) * 14); background: #1c2330; position: relative; outline: none; transition: transform .16s ease-out;
   box-shadow: 0 calc(var(--u) * 8) calc(var(--u) * 24) rgba(0,0,0,.5); }
@@ -218,9 +216,11 @@ export const css = `
 
 /* Three tabs, each on one screen. */
 .ga-foryou { --s: calc(.7 + .3 * var(--t)); --m: calc(.5 + .5 * var(--t)); }
-.ga-tabs { position: absolute; z-index: 2; left: calc(var(--u) * 240); top: calc(var(--u) * 40); height: calc(var(--u) * 64); display: flex; align-items: center; gap: calc(var(--u) * 16); font-size: calc(var(--u) * 36 * var(--s)); line-height: 1; white-space: nowrap; }
-.ga-tab { height: 100%; box-sizing: border-box; display: flex; align-items: center; padding: 0 calc(var(--u) * 30); border-radius: calc(var(--u) * 12); color: #c4cad6; }
-.ga-tab.ga-picked { background: var(--accent); color: var(--on-accent); }
+.ga-tabs { position: absolute; z-index: 2; left: calc(var(--u) * 240); top: calc(var(--u) * 40); display: flex; align-items: center; gap: calc(var(--u) * 26); font-size: calc(var(--u) * 32 * var(--s)); line-height: 1; white-space: nowrap; color: #f4f7fa; }
+.ga-tabs > div { display: flex; gap: calc(var(--u) * 12); }
+.ga-tab { width: calc(var(--u) * 96); height: calc(var(--u) * 72); display: flex; align-items: center; justify-content: center; border-radius: calc(var(--u) * 14); background: #1c2330; color: #c4cad6; }
+.ga-tab svg { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
+.ga-tab.ga-picked { background: #f4f7fa; color: #0b0e13; }
 .ga-deals, .ga-buzz, .ga-you { position: absolute; inset: 0; }
 .ga-heading { position: relative; display: flex; align-items: baseline; gap: 0 calc(var(--u) * 24); padding: 0 calc(var(--u) * 64) 0 calc(var(--u) * 240); white-space: nowrap; font-size: calc(var(--u) * 28 * var(--s)); line-height: calc(var(--u) * 48); color: #c4cad6; }
 .ga-heading .ga-title { font-size: calc(var(--u) * 36 * var(--s)); line-height: inherit; color: #f4f7fa; flex: none; }

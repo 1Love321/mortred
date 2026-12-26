@@ -30,8 +30,8 @@ const hook = (name, now) => (f) => { hooks[name] = f; now?.(f); return { unregis
 export const say = (name, ...value) => act(async () => { hooks[name]?.(...value); });
 export const steam = { folders: [], cpu: 'AMD Custom APU 0405' };
 const Focusable = ({ children, onActivate, onSecondaryButton, preferredFocus, autoFocus, onGamepadFocus, onOKActionDescription,
-  onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, onGamepadDirection, onMenuButton, onMenuActionDescription, onOptionsButton, onOptionsActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
-  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; el.menu = onMenuButton; el.y = onOptionsButton; if (onGamepadDirection) steam.deaf = true; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
+  onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, onGamepadDirection, onMenuButton, onMenuActionDescription, onOptionsButton, onOptionsActionDescription, noFocusRing, navEntryPreferPosition, actionDescriptionMap, 'flow-children': flow, ...rest }) =>
+  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.names = actionDescriptionMap; el.back = onCancelButton; el.menu = onMenuButton; el.y = onOptionsButton; if (onGamepadDirection) steam.deaf = true; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
     tabIndex: onActivate ? 0 : undefined, onClick: onActivate, onContextMenu: onSecondaryButton,
     'data-preferred': preferredFocus ? '' : undefined }, children);
 const box = ({ title, children }) => h('section', null, title, children);
@@ -140,7 +140,7 @@ export const openHome = () => open('/library/home');
 export const show = (name) => act(() => $(`.ga-item[aria-label="${name}"]`).click());
 export const openForYou = async () => { if (!page || !$('.ga-rail')) await openHome(); await show('For You'); };
 /** A tab of For You, with R2. */
-export const tab = async (name) => { for (let i = 0; i < 3 && $('.ga-foryou') && $('.ga-tab.ga-picked')?.textContent !== name; i++) await act(() => $('.ga-foryou').press({ detail: { button: 8 }, stopPropagation() {} })); };
+export const tab = async (name) => { for (let i = 0; i < 3 && $('.ga-foryou') && $('.ga-tab.ga-picked')?.getAttribute('aria-label') !== name; i++) await act(() => $('.ga-foryou').press({ detail: { button: 8 }, stopPropagation() {} })); };
 export const openYou = async () => { await openForYou(); await tab('You'); };
 export const openLibrary = () => open('/library');
 export const leaveHome = () => act(() => { page?.unmount(); page = null; });

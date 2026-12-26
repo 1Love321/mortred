@@ -92,7 +92,9 @@ test('L2 and R2 step through the tabs, L1 and R1 through the pages; each tab kee
   assert.equal(focused(), '1. Hit 71, tag1664');
   await act(() => document.querySelectorAll('.ga-entry')[3].focus());
   await press(R2);
-  assert.equal($('.ga-tab.ga-picked').textContent, 'You');
+  assert.equal($('.ga-tab.ga-picked').getAttribute('aria-label'), 'You');
+  assert.equal($('.ga-tabs').textContent, 'You'); // the open one's name alone, and no button marks
+  assert.deepEqual($('.ga-foryou').names, { 7: 'Previous tab', 8: 'Next tab' }); // those are in Steam's bar
   await press(L2);
   assert.match(focused(), /Hit 70/);
   await press(L2);

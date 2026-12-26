@@ -31,8 +31,8 @@ const failKey = (screen: string) => `game-atlas.fail.${screen}`;
 export const failsLeft = (screen: string): number => Number(localStorage.getItem(failKey(screen))) || 0;
 const makeFail = (screen: string, times: number): void => localStorage.setItem(failKey(screen), String(times));
 
-const TRIGGER_LEFT = 7; // GamepadButton
-const TRIGGER_RIGHT = 8;
+export const TRIGGER_LEFT = 7; // GamepadButton
+export const TRIGGER_RIGHT = 8;
 /** L2 and R2 step through what a view is divided in. */
 export const triggers = (step: (by: 1 | -1) => void) => (e: any): void => {
   const b = e?.detail?.button;

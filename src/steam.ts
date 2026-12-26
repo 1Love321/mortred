@@ -54,7 +54,7 @@ export const removedGames = new Live<ReadonlySet<number>>(new Set());
 /** Every game in the library folders. Changes when one is installed or uninstalled. */
 export const installedApps = new Live<ReadonlySet<number>>(new Set());
 /** Button names as printed on this device. */
-export const buttons = new Live({ l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT' });
+export const buttons = new Live({ l1: 'LB', r1: 'RB' });
 
 /** Follows what Steam says about games, power and storage. Returns how to stop. */
 export function followSteam(): () => void {
@@ -108,7 +108,7 @@ export function followSteam(): () => void {
   tryIt(folders, undefined);
   // The Steam Deck's processors are made for it alone: 0405 (LCD) and 0932 (OLED).
   tryIt(() => c?.System?.GetSystemInfo?.()?.then((i: any) => {
-    if (/Custom APU 0(405|932)/i.test(i?.sCPUName ?? '')) buttons.set({ l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2' });
+    if (/Custom APU 0(405|932)/i.test(i?.sCPUName ?? '')) buttons.set({ l1: 'L1', r1: 'R1' });
   })?.catch?.(() => {}), undefined);
   return () => hooks.forEach((h) => { try { h?.unregister?.(); } catch { /* already gone */ } });
 }
