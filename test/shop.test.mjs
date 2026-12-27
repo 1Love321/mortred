@@ -158,9 +158,9 @@ test('You might like: popular games like two that are played most, never owned o
   assert.deepEqual(badges(), [true]);
 });
 
-test('You says when the suggestions were last updated, not the prices; only there, and only with suggestions', async () => {
+test('You says when the suggestions were last updated, not the prices, and only with suggestions', async () => {
   const says = () => $('.ga-updated')?.textContent;
-  const reopen = async () => { await tab('Deals'); assert.equal(says(), undefined); await tab('You'); };
+  const reopen = async () => { await tab('Deals'); await tab('You'); };
   await begin();
   await openForYou();
   await settle();
@@ -194,6 +194,54 @@ test('You says when the suggestions were last updated, not the prices; only ther
   await stop(plugin);
   await begin(apps().slice(0, 2));
   await openForYou(); await tab('You');
+  assert.equal(says(), undefined);
+});
+
+test('Deals and Buzz say how old what they show is, also when newer prices wait for the next visit', async () => {
+  const says = () => $('.ga-updated')?.textContent;
+  await begin();
+  await settle();
+  broken = true;
+  await openForYou(); await tab('Deals');
+  assert.equal(says(), undefined); // nothing was told yet
+  await tab('Buzz');
+  assert.equal(says(), undefined);
+  await stop(plugin);
+  broken = false;
+  await begin();
+  await openForYou(); await tab('Deals');
+  await settle();
+  assert.equal(says(), 'Wishlist prices updated just now');
+  await tab('Buzz');
+  assert.equal(says(), 'Charts updated just now');
+  // The top sellers are older than the other charts: the oldest counts.
+  await stop(plugin);
+  const old = JSON.parse(localStorage.getItem('game-atlas.sellers'));
+  localStorage.setItem('game-atlas.sellers', JSON.stringify({ ...old, at: old.at - 3 * HOUR }));
+  await begin();
+  await openForYou(); await tab('Buzz');
+  assert.equal(says(), 'Charts updated 3 h ago');
+  // Asked again while it's open: what shows is still the old, and so is its age.
+  await stop(plugin);
+  const id = `game-atlas.sales.${ID}`;
+  const kept = JSON.parse(localStorage.getItem(id));
+  kept.value.forEach((s) => { s.ends = now() + 40 * 3600; });
+  localStorage.setItem(id, JSON.stringify(kept));
+  later(7 * HOUR);
+  asked = [];
+  await begin();
+  await openForYou(); await tab('Deals');
+  await settle();
+  assert.ok(askedFor().includes('GetWishlist'));
+  assert.equal(says(), 'Wishlist prices updated 7 h ago');
+  await openHome(); await openForYou();
+  assert.equal(says(), 'Wishlist prices updated just now');
+  // No wishlist shared: there are no prices to date.
+  await stop(plugin);
+  wishes = null; localStorage.removeItem(id);
+  await begin();
+  await openForYou(); await tab('Deals');
+  await settle();
   assert.equal(says(), undefined);
 });
 

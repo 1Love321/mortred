@@ -8,7 +8,7 @@ import { goTo } from './Rail';
 import type { Played } from './recommend';
 import { ComingUp, SaleBanner } from './SaleBanner';
 import { settings } from './settings';
-import { arrived, CHARTS, chartsNow, likesAsked, likesFor, look as lookAtStore, salesNow, wishlistSays, type Charts, type Like, type Sale } from './shop';
+import { arrived, CHARTS, chartsAsked, chartsNow, likesAsked, likesFor, look as lookAtStore, salesAsked, salesNow, wishlistSays, type Chart, type Charts, type Like, type Sale } from './shop';
 import { leaveSpot, useSpots } from './spots';
 import { OnSale } from './StoreRows';
 import { canPlay, loadPlayed, onGameClosed, removedGames } from './steam';
@@ -25,8 +25,16 @@ const TRIGGERS = { [TRIGGER_LEFT]: 'Previous tab', [TRIGGER_RIGHT]: 'Next tab' }
 type Tab = (typeof TABS)[number][0];
 let lastTab: Tab = 'deals';
 
-interface Store { sales: Sale[]; charts: Charts; likes: Like[] }
-const readStore = (p: Played): Store => ({ sales: salesNow(), charts: chartsNow(), likes: likesFor(p) });
+/** With when Steam told what shows, which can be older than what's kept by now. */
+interface Store { sales: Sale[]; salesAt?: number; charts: Charts; chartsAt: Record<Chart, number | undefined>; likes: Like[] }
+const readStore = (p: Played): Store => ({ sales: salesNow(), salesAt: salesAsked(), charts: chartsNow(), chartsAt: chartsAsked(), likes: likesFor(p) });
+/** How old a tab is: of several, the oldest that shows. Your games and your device are read when it opens, so they need no word. */
+function updated(tab: Tab, store: Store): string {
+  const charts = CHARTS.filter((c) => store.charts[c].length).map((c) => store.chartsAt[c] ?? 0);
+  const [what, at] = tab === 'deals' ? ['Wishlist prices', store.salesAt] : tab === 'buzz' ? ['Charts', charts.length ? Math.min(...charts) : 0]
+    : ['Suggestions', store.likes.length ? likesAsked() : 0];
+  return at ? `${what} updated ${since(at)}` : '';
+}
 
 function Deals({ store }: { store: Store }) {
   const spots = useSpots('deals', ['banner:it', ...store.sales.map((s) => `sales:${s.appid}`)], true);
@@ -61,8 +69,11 @@ export function ForYou() {
   useEffect(() => {
     if (!news) return;
     const now = readStore(played);
-    const charts = (old: Charts) => Object.fromEntries(CHARTS.map((c) => [c, old[c].length ? old[c] : now.charts[c]])) as Charts;
-    setStore((old) => ({ sales: old.sales.length ? old.sales : now.sales, charts: charts(old.charts), likes: old.likes.length ? old.likes : now.likes }));
+    setStore((old) => {
+      const pick = <T,>(o: Record<Chart, T>, n: Record<Chart, T>) => Object.fromEntries(CHARTS.map((c) => [c, (old.charts[c].length ? o : n)[c]])) as Record<Chart, T>;
+      const { sales, salesAt } = old.sales.length ? old : now;
+      return { sales, salesAt, charts: pick(old.charts, now.charts), chartsAt: pick(old.chartsAt, now.chartsAt), likes: old.likes.length ? old.likes : now.likes };
+    });
   }, [news]);
   /** Not for me: it goes from the row, and what comes next fills up the end. */
   const hide = useCallback((x: Like) => {
@@ -75,9 +86,8 @@ export function ForYou() {
     settings.set({ hidden });
   }, [played, store]);
 
-  /** Worked out on opening You, and when a new list arrives. */
-  const asked = likesAsked();
-  const updated = useMemo(() => (tab === 'you' && asked ? `Suggestions updated ${since(asked)}` : ''), [tab, asked]);
+  /** Worked out on opening a tab, and when something new arrives. */
+  const age = useMemo(() => updated(tab, store), [tab, store, news]);
 
   // Buzz and You are drawn anew when their games arrive. They take the focus then only if they had it: never from the sidebar.
   const el = useRef<HTMLDivElement>(null);
@@ -102,7 +112,7 @@ export function ForYou() {
           ))}
         </div>
         <span aria-hidden="true">{TABS.find(([id]) => id === tab)![1]}</span>
-        {updated && store.likes.length > 0 && <span className="ga-updated">{updated}</span>}
+        {age && <span className="ga-updated">{age}</span>}
       </div>
       {tab === 'deals' && <Deals store={store} />}
       {tab === 'buzz' && <Buzz key={String(CHARTS.some((c) => store.charts[c].length))} charts={store.charts} take={inside.current} />}

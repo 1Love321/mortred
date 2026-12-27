@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: Deals and Buzz say when their prices and charts were last updated, as the You tab does
+
+## 1.1.12 · 2026-12-27
 - New: The You tab says when its suggestions were last updated
 
 ## 1.1.11 · 2026-12-27

@@ -94,7 +94,11 @@ export function priceNow(appid: number): Price | undefined {
   return p && stillOn(p, kept!.at) ? p : undefined;
 }
 
-/** When Steam told what's popular, which You might like is chosen from. */
+/** When Steam told what's on sale from the wishlist; nothing while it shares none. */
+export const salesAsked = (): number | undefined => (wishlistShared.get() === false ? undefined : sales()?.get()?.at);
+/** When it told each of its charts. */
+export const chartsAsked = (): Record<Chart, number | undefined> => ({ trending: played.get()?.at, playing: played.get()?.at, sellers: sellers.get()?.at });
+/** When it told what's popular, which You might like is chosen from. */
 export const likesAsked = (): number | undefined => popular.get()?.at;
 
 const notThese = (p: Played) => new Set([...p.games.map((g) => g.appid), ...p.hidden.map((h) => h.appid)]);
