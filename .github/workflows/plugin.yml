@@ -1,5 +1,5 @@
 # Every push that changes the plugin builds a higher version and replaces the ZIP in the one "steamos-beta" pre-release,
-# so the tester's link never changes. Stable versions are normal releases: run this by hand with "stable" ticked.
+# so the tester's link never changes. Each beta is also kept in a pre-release of its own, steamos-v<version>-beta. Stable versions are normal releases: run this by hand with "stable" ticked.
 name: SteamOS plugin
 
 on:
@@ -94,11 +94,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[]' | jq -s -c '[.[]
-            | select((.tag_name | startswith("steamos-")) and (.draft | not))
-            | {tag_name, name, assets: [.assets[] | select(.name == "GameAtlas-SteamOS.zip") | {name, browser_download_url, digest}]}]' > updates.json
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[]' | node builds.mjs > updates.json
           cat updates.json
           grep -q "$VERSION" updates.json
           gh release upload steamos-beta updates.json --clobber
           # When Steam's sales are. The plugin reads this file, so new dates reach everyone without an update.
           gh release upload steamos-beta sales.json --clobber
+
+      # DeckyHub checks the ZIP's SHA-256, so it needs a ZIP that is never replaced. The update check leaves
+      # this release out (builds.mjs).
+      - name: Keep the beta under its own tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="steamos-v$VERSION-beta"
+          if gh release view "$tag" > /dev/null 2>&1; then echo "$tag is already there."; exit 0; fi
+          gh release create "$tag" out/GameAtlas-SteamOS.zip --prerelease --target ${{ github.sha }} \
+            --title "Game Atlas for SteamOS $VERSION (beta)" --notes-file notes.md

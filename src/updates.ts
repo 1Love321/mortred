@@ -19,7 +19,8 @@ export function newer(a: string, b: string): boolean {
 
 function toUpdate(r: Release | null | undefined, beta: boolean): Update | null {
   // The beta's tag never changes, so its version is in the title; a stable release has it in the tag, steamos-v1.2.3.
-  const version = (beta ? r?.name : r?.tag_name?.match(/^steamos-v(.*)$/)?.[1])?.match(/\d+\.\d+\.\d+/)?.[0];
+  // Each beta is also kept as steamos-v1.2.3-beta: not a stable release, and never offered, as the beta's own tag has the newest.
+  const version = (beta ? r?.name : r?.tag_name?.match(/^steamos-v(\d+\.\d+\.\d+)$/)?.[1])?.match(/\d+\.\d+\.\d+/)?.[0];
   const zip = r?.assets?.find((a) => a.name === ZIP);
   if (!version || r?.draft || !zip?.browser_download_url?.startsWith(`https://github.com/${REPO}/releases/download/`)) return null;
   return { version, url: zip.browser_download_url, sha256: zip.digest?.match(/^sha256:([0-9a-f]{64})$/)?.[1] ?? '', beta };
