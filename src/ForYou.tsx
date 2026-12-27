@@ -3,11 +3,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Buzz } from './Buzz';
 import { askDevice, keptDevice, type Device } from './device';
 import { TRIGGER_LEFT, TRIGGER_RIGHT, triggers, useLive, useSettings } from './parts';
+import { since } from './games';
 import { goTo } from './Rail';
 import type { Played } from './recommend';
 import { ComingUp, SaleBanner } from './SaleBanner';
 import { settings } from './settings';
-import { arrived, CHARTS, chartsNow, likesFor, look as lookAtStore, salesNow, wishlistSays, type Charts, type Like, type Sale } from './shop';
+import { arrived, CHARTS, chartsNow, likesAsked, likesFor, look as lookAtStore, salesNow, wishlistSays, type Charts, type Like, type Sale } from './shop';
 import { leaveSpot, useSpots } from './spots';
 import { OnSale } from './StoreRows';
 import { canPlay, loadPlayed, onGameClosed, removedGames } from './steam';
@@ -74,6 +75,10 @@ export function ForYou() {
     settings.set({ hidden });
   }, [played, store]);
 
+  /** Worked out on opening You, and when a new list arrives. */
+  const asked = likesAsked();
+  const updated = useMemo(() => (tab === 'you' && asked ? `Suggestions updated ${since(asked)}` : ''), [tab, asked]);
+
   // Buzz and You are drawn anew when their games arrive. They take the focus then only if they had it: never from the sidebar.
   const el = useRef<HTMLDivElement>(null);
   const inside = useRef(true);
@@ -97,6 +102,7 @@ export function ForYou() {
           ))}
         </div>
         <span aria-hidden="true">{TABS.find(([id]) => id === tab)![1]}</span>
+        {updated && store.likes.length > 0 && <span className="ga-updated">{updated}</span>}
       </div>
       {tab === 'deals' && <Deals store={store} />}
       {tab === 'buzz' && <Buzz key={String(CHARTS.some((c) => store.charts[c].length))} charts={store.charts} take={inside.current} />}

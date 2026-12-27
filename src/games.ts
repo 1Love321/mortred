@@ -73,6 +73,12 @@ export function when(at: number, now = Date.now()): string {
   return `in ${date.toLocaleDateString(undefined, { month: 'long', ...(days > 330 ? { year: 'numeric' } : {}) })}`;
 }
 
+/** "just now", "5 h ago", then as `when`. A clock that was set back counts as just now. */
+export function since(at: number, now = Date.now()): string {
+  const hours = Math.floor((now - at) / 3_600_000);
+  return hours < 1 ? 'just now' : hours < 24 ? `${hours} h ago` : when(at, now);
+}
+
 /** "today", "2d", "5mo", "3y". */
 export function age(at: number, now = Date.now()): string {
   const day = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000; };

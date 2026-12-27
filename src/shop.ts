@@ -94,6 +94,9 @@ export function priceNow(appid: number): Price | undefined {
   return p && stillOn(p, kept!.at) ? p : undefined;
 }
 
+/** When Steam told what's popular, which You might like is chosen from. */
+export const likesAsked = (): number | undefined => popular.get()?.at;
+
 const notThese = (p: Played) => new Set([...p.games.map((g) => g.appid), ...p.hidden.map((h) => h.appid)]);
 /** Well reviewed games like the one played most lately and the one played most of all, which are named. */
 export function likesFor(p: Played): Like[] {

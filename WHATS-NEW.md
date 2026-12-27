@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: The You tab says when its suggestions were last updated
+
+## 1.1.11 · 2026-12-27
 - Inside: Each beta also has a release of its own, which is never offered as a finished version, and the package names its repository
 
 ## 1.1.10 · 2026-12-26

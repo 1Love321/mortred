@@ -218,6 +218,8 @@ export const css = `
 .ga-foryou { --s: calc(.7 + .3 * var(--t)); --m: calc(.5 + .5 * var(--t)); }
 .ga-tabs { position: absolute; z-index: 2; left: calc(var(--u) * 240); top: calc(var(--u) * 40); display: flex; align-items: center; gap: calc(var(--u) * 26); font-size: calc(var(--u) * 32 * var(--s)); line-height: 1; white-space: nowrap; color: #f4f7fa; }
 .ga-tabs > div { display: flex; gap: calc(var(--u) * 12); }
+/* 36 after the name: 26 of the row's own, and 10. */
+.ga-updated { margin-left: calc(var(--u) * 10); font-size: calc(var(--u) * 28 * var(--s)); color: #aeb9c6; }
 .ga-tab { width: calc(var(--u) * 96); height: calc(var(--u) * 72); display: flex; align-items: center; justify-content: center; border-radius: calc(var(--u) * 14); background: #1c2330; color: #c4cad6; }
 .ga-tab svg { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
 .ga-tab.ga-picked { background: #f4f7fa; color: #0b0e13; }

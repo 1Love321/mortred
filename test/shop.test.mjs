@@ -93,7 +93,8 @@ test('L2 and R2 step through the tabs, L1 and R1 through the pages; each tab kee
   await act(() => document.querySelectorAll('.ga-entry')[3].focus());
   await press(R2);
   assert.equal($('.ga-tab.ga-picked').getAttribute('aria-label'), 'You');
-  assert.equal($('.ga-tabs').textContent, 'You'); // the open one's name alone, and no button marks
+  assert.equal($('.ga-tabs > span').textContent, 'You'); // the open one's name alone, and no button marks
+  assert.doesNotMatch($('.ga-tabs').textContent, /[LR]2/);
   assert.deepEqual($('.ga-foryou').names, { 7: 'Previous tab', 8: 'Next tab' }); // those are in Steam's bar
   await press(L2);
   assert.match(focused(), /Hit 70/);
@@ -155,6 +156,45 @@ test('You might like: popular games like two that are played most, never owned o
   later(3 * HOUR); // the discount ended
   await tab('Deals'); await tab('You');
   assert.deepEqual(badges(), [true]);
+});
+
+test('You says when the suggestions were last updated, not the prices; only there, and only with suggestions', async () => {
+  const says = () => $('.ga-updated')?.textContent;
+  const reopen = async () => { await tab('Deals'); assert.equal(says(), undefined); await tab('You'); };
+  await begin();
+  await openForYou();
+  await settle();
+  await tab('You');
+  assert.equal(says(), 'Suggestions updated just now');
+  assert.equal($('.ga-updated').closest('[tabindex]'), null); // only to read
+  later(5.5 * HOUR);
+  await reopen();
+  assert.equal(says(), 'Suggestions updated 5 h ago');
+  later(48 * HOUR);
+  await restart(); // prices are asked again, the popular games aren't
+  broken = true; // and it stays when nothing answers
+  await openForYou(); await tab('You');
+  assert.equal(says(), 'Suggestions updated 2 days ago');
+  later(24 * HOUR);
+  await reopen();
+  assert.equal(says(), 'Suggestions updated yesterday');
+  // A new list while the tab is open.
+  broken = false;
+  later(8 * 24 * HOUR);
+  await restart();
+  let answer; const slow = new Promise((r) => { answer = r; });
+  const fetch = steam.deckyFetch;
+  steam.deckyFetch = async (url) => { if (url.includes('Query')) await slow; return fetch(url); };
+  await openForYou(); await tab('You');
+  assert.equal(says(), 'Suggestions updated 8 days ago');
+  answer();
+  await settle(); await settle();
+  assert.equal(says(), 'Suggestions updated just now');
+  // Nothing to suggest.
+  await stop(plugin);
+  await begin(apps().slice(0, 2));
+  await openForYou(); await tab('You');
+  assert.equal(says(), undefined);
 });
 
 test('Not for me takes a game from You might like for good and focuses its neighbour', async () => {
