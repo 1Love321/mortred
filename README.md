@@ -52,7 +52,8 @@ npm test
 focus behaves, or sleep and wake: only a device can.
 
 The "SteamOS plugin" workflow sets the version (`<major>.<minor>` from `package.json`, then the run number) and puts the
-newest beta ZIP at one fixed link, in the `steamos-beta` pre-release. How to install: `ABOUT.md`.
+newest beta ZIP at one fixed link, in the `steamos-beta` pre-release. The same ZIP is kept in a pre-release of its own, `steamos-v<version>-beta`, which the
+update check never offers (`builds.mjs`, `src/updates.ts`). How to install: `ABOUT.md`.
 
 ## A stable release
 

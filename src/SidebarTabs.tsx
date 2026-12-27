@@ -1,9 +1,10 @@
 import { Focusable } from '@decky/ui';
 import { useRef, useState } from 'react';
 import { Row } from './Notes';
-import { useSettings } from './parts';
+import { useLive, useSettings } from './parts';
 import { Sign } from './Rail';
 import { settings } from './settings';
+import { buttons } from './steam';
 import { TAB_NAMES, type Group, type TabId } from './tabs';
 
 interface Moving { group: Group; id: TabId; order: TabId[] }
@@ -14,6 +15,7 @@ interface Moving { group: Group; id: TabId; order: TabId[] }
  */
 function TabList() {
   const { tabs } = useSettings();
+  const names = useLive(buttons);
   const [moving, show] = useState<Moving | null>(null);
   const now = useRef<Moving | null>(null); // the focus can move twice before it's drawn
   const move = (m: Moving | null) => { now.current = m; show(m); };
@@ -59,7 +61,7 @@ function TabList() {
   });
   return (
     <>
-      <div className="ga-hint">L1/R1 follow this order.</div>
+      <div className="ga-hint">{names.l1}/{names.r1} follow this order.</div>
       <div className="ga-tabrow"><Sign icon="home" /><span>{TAB_NAMES.home}</span><span className="ga-hint ga-end">Always first</span></div>
       {list('pages')}
       <div className="ga-hint">Steam shortcuts</div>

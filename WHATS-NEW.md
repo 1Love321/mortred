@@ -1,6 +1,19 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: Deals and Buzz say when their prices and charts were last updated, as the You tab does
+
+## 1.1.12 · 2026-12-27
+- New: The You tab says when its suggestions were last updated
+
+## 1.1.11 · 2026-12-27
+- Inside: Each beta also has a release of its own, which is never offered as a finished version, and the package names its repository
+
+## 1.1.10 · 2026-12-26
+- Better: The tabs in For You are icons, and Steam's bottom bar says what L2 and R2 do
+- Better: The Sidebar tabs window names L1/R1 the way your device does, such as LB/RB
+
+## 1.1.9 · 2026-12-26
 - New: Sidebar tabs in the Game Atlas panel: put the tabs in your own order, or hide those you don't use
 
 ## 1.1.8 · 2026-12-26

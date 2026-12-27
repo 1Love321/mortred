@@ -9,5 +9,7 @@ cp dist/index.js out/GameAtlas/dist/
 cp node_modules/@decky/api/LICENSE out/GameAtlas/licenses/decky-api.txt
 fonts=assets/fonts
 cp "$fonts/BitcountPropSingle-OFL.txt" "$fonts/Inter-OFL.txt" out/GameAtlas/licenses/
+# DeckyHub checks an installed copy against the repository named here.
+grep -q '"url": "https://github.com/bertology1/mortred"' out/GameAtlas/package.json
 (cd out && zip -qr GameAtlas-SteamOS.zip GameAtlas)
 unzip -l out/GameAtlas-SteamOS.zip

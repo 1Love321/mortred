@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { $, act, app, calls, leaveHome, openHome, openLibrary, patchCount, resetSteam, say, start, steam, steamHome, stop, tiles, wait, diagnostics } from './steam.mjs';
+import { builds } from '../builds.mjs';
 
 let plugin = null;
 const onError = console.error;
@@ -215,6 +216,7 @@ const zip = (tag, digest = 'a'.repeat(64)) => [{ name: 'GameAtlas-SteamOS.zip', 
   browser_download_url: `https://github.com/bertology1/mortred/releases/download/${tag}/GameAtlas-SteamOS.zip` }];
 const beta = (v) => ({ tag_name: 'steamos-beta', name: `Game Atlas for SteamOS, beta ${v}`, assets: zip('steamos-beta') });
 const stable = (v) => ({ tag_name: `steamos-v${v}`, name: `Game Atlas for SteamOS ${v}`, assets: zip(`steamos-v${v}`) });
+const kept = (v) => ({ ...stable(`${v}-beta`), prerelease: true }); // a beta's own release
 const unrelated = { tag_name: 'other-9.9.999', name: 'Something else', assets: [{ name: 'Other.zip' }] };
 function github(betaRelease, others, status = 200) {
   const asked = [];
@@ -248,6 +250,32 @@ test('following betas: the highest version wins, beta or finished', async () => 
   github(beta('9.0.10'), [stable('9.0.11')]);
   await checkNow();
   assert.ok(button('Update to 9.0.11'));
+});
+
+test("a beta's own release is never offered, from the file or from GitHub's list", async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  github(beta('9.0.12'), [kept('9.0.12'), stable('9.0.9'), kept('9.0.8')]);
+  await checkNow();
+  assert.ok(button('Update to 9.0.9'));
+  github(beta('9.0.12'), [kept('9.0.12')]);
+  await checkNow();
+  assert.match($('#panel').textContent, /Up to date/);
+  const api = github(null, [], 403);
+  steam.deckyFetch = async () => ({ ok: true, status: 200, json: async () => [beta('9.0.12'), kept('9.0.12')] });
+  await checkNow();
+  assert.match($('#panel').textContent, /Up to date/);
+  assert.equal(api.length, 0);
+  steam.deckyFetch = undefined;
+  github(beta('9.0.12'), [kept('9.0.13'), kept('9.0.12')]);
+  await toggle('Beta updates');
+  await wait(10);
+  assert.ok(button('Update to 9.0.12 (Beta)')); // at the fixed link
+});
+
+test("the list of builds has the beta and the finished versions, not a beta's own release", () => {
+  const extra = { ...stable('9.0.9'), body: 'x', assets: [{ name: 'updates.json' }, ...zip('steamos-v9.0.9')] };
+  assert.deepEqual(builds([kept('9.0.12'), beta('9.0.12'), extra, { ...stable('9.0.10'), draft: true }, unrelated]), [beta('9.0.12'), stable('9.0.9')]);
 });
 
 test('nothing installs until chosen; Decky gets the address, version and checksum', async () => {

@@ -684,6 +684,7 @@ test('sidebar tabs: X picks one up, it goes along with the focus in its group; A
   await openHome();
   await act(() => button('Sidebar tabs').click());
   assert.deepEqual(tabNames(), ['Library', 'For You', 'Store', 'Downloads']);
+  assert.match($('#window').textContent, /^Sidebar tabsL1\/R1 follow/);
   assert.equal(document.activeElement === tabRows()[0], true);
   assert.equal(tabRows()[0].back, undefined); // B closes the window
   await pickUp();
