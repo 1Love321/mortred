@@ -111,10 +111,10 @@ test('empty spots show games to install: only the player\'s own, installed ones 
   resetSteam(apps);
   plugin = await start();
   await openHome();
-  assert.equal(tiles().length, 12);
+  assert.equal(tiles().length, 8);
   assert.deepEqual(names().slice(0, 6), ['Game 1', 'Game 2', 'Game 3', 'Game 4', 'Game 5', 'Game 80']); // the one like what's played goes first
   assert.ok(!names().includes('Game 90') && !names().includes('Game 91'));
-  assert.deepEqual(tags().map(Boolean), [...Array(5).fill(false), ...Array(7).fill(true)]);
+  assert.deepEqual(tags().map(Boolean), [...Array(5).fill(false), ...Array(3).fill(true)]);
   assert.deepEqual([tiles()[0].dataset.a, tiles()[5].dataset.a, tags()[5]], ['Play', 'Install', 'badge']);
   await act(() => tiles()[5].focus());
   await act(() => tiles()[5].click());
@@ -128,7 +128,7 @@ test('empty spots show games to install: only the player\'s own, installed ones 
   for (let i = 0; i < 20 && tags()[5]; i++) await wait(200);
   assert.deepEqual([names()[5], tags()[5], tiles()[5].dataset.a], ['Game 80', '', 'Play']);
   assert.equal(document.activeElement.getAttribute('aria-label'), 'Game 80');
-  assert.equal(tiles().length, 12);
+  assert.equal(tiles().length, 8);
 });
 
 test('no games to install when the installed ones fill the screen, nor in the other layouts', async () => {
@@ -268,7 +268,7 @@ test('without play in the last seven days there are outlines, and why; nothing t
   assert.ok(!$('.ga-blank [tabindex]') && days().every((h) => parseInt(h) > 0));
 });
 
-test('games to install go as far as the last row that shows for half or more', async () => {
+test('games to install only fill rows that fit whole, so they never make the page scroll', async () => {
   const count = async (width, height, tall, installed, settings) => {
     box = tall;
     Object.assign(window, { innerWidth: width, innerHeight: height });
@@ -282,12 +282,14 @@ test('games to install go as far as the last row that shows for half or more', a
     plugin = null;
     return n;
   };
-  assert.equal(await count(1280, 800, 693, 5), 12);
-  assert.equal(await count(1280, 800, 693, 5, { square: true }), 16);
+  assert.equal(await count(1280, 800, 693, 5), 8);
+  assert.equal(await count(1280, 800, 693, 8), 8);
+  assert.equal(await count(1280, 800, 693, 9), 9); // scrolls already
+  assert.equal(await count(1280, 800, 693, 5, { square: true }), 12);
   assert.equal(await count(1920, 1080, 950, 5), 8); // wider tiles: two rows
   assert.equal(await count(1920, 1080, 950, 5, { square: true }), 12);
   assert.equal(await count(1920, 1080, 950, 9), 9); // enough of their own
-  assert.equal(await count(1280, 800, 693, 1, { text: 150 }), 12);
+  assert.equal(await count(1280, 800, 693, 1, { text: 150 }), 8);
 });
 
 test('tiles fade only where more follow: not above the first row, nor below the last', async () => {
@@ -302,4 +304,58 @@ test('tiles fade only where more follow: not above the first row, nor below the 
     await act(() => $('.ga-grid').dispatchEvent(new window.Event('scroll')));
     assert.deepEqual(cut(), fade);
   }
+});
+
+/** Where the tiles stand in the grid's box, and what there is to scroll. */
+const laid = () => {
+  const lines = [...document.querySelectorAll('.ga-line')].map((l) => ({ top: parseFloat(l.style.top), height: parseFloat(l.style.height) }));
+  const xs = tiles().map((t) => parseFloat(t.style.left));
+  const last = lines[lines.length - 1];
+  return { above: Math.round(lines[0].top), below: Math.round(box - last.top - last.height), left: Math.round(Math.min(...xs)), right: Math.round(Math.max(...xs) + parseFloat(tiles()[0].style.width)),
+    scrolls: parseFloat($('.ga-grid > div').style.height) > box };
+};
+
+test('tiles that all fit stand in the middle and do not scroll; one row is centred across, a short last row is not', async () => {
+  const see = async (n, settings) => {
+    localStorage.setItem('game-atlas.settings', JSON.stringify({ layout: 'stage', ...settings }));
+    resetSteam(many(n));
+    plugin = await start();
+    await openHome();
+    const now = laid();
+    await leaveHome();
+    await stop(plugin);
+    plugin = null;
+    return now;
+  };
+  const [left, right] = [551, 1236]; // the whole width beside the game info
+  for (const [n, settings] of [[8], [6], [12, { square: true }], [9, { square: true }]]) {
+    const at = await see(n, settings);
+    assert.ok(Math.abs(at.above - at.below) <= 1 && at.above >= 24, JSON.stringify([n, at]));
+    assert.deepEqual([at.left, at.right, at.scrolls], [left, right, false]);
+  }
+  const one = await see(2);
+  assert.ok(Math.abs(one.above - one.below) <= 1 && Math.abs((one.left - left) - (right - one.right)) <= 1 && one.left > left, JSON.stringify(one));
+  const more = await see(9);
+  assert.deepEqual([more.above, more.left, more.scrolls], [43, left, true]); // level with the top of the logo, as before
+  assert.equal((await see(13, { square: true })).scrolls, true);
+});
+
+test('the page goes from scrolling to centred and back when a game is uninstalled or installed, with a tile in focus', async () => {
+  const apps = many(9);
+  resetSteam(apps);
+  plugin = await start();
+  await openHome();
+  const folders = async () => { steam.folders = [{ bIsMounted: true, vecApps: apps.filter((a) => a.local_per_client_data?.installed !== false).map((a) => ({ nAppID: a.appid })) }]; await say('folders'); await wait(50); };
+  await folders();
+  await act(() => tiles()[8].focus());
+  assert.equal(laid().scrolls, true);
+  apps[8].local_per_client_data = { installed: false }; // the one in focus
+  await folders();
+  assert.deepEqual([names().length, laid().scrolls], [9 - 1, false]);
+  assert.ok(document.activeElement.classList.contains('ga-tile'));
+  await act(() => tiles()[3].focus());
+  apps[8].local_per_client_data = { installed: true };
+  await folders();
+  assert.deepEqual([names().length, laid().scrolls], [9, true]);
+  assert.equal(document.activeElement.getAttribute('aria-label'), 'Game 4');
 });

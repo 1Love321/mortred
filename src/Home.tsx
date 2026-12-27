@@ -2,7 +2,7 @@ import { Focusable } from '@decky/ui';
 import { useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
-import { FOUR, Grid, rowsSeen, SIX, type GridShape } from './Grid';
+import { FOUR, Grid, rowsThatFit, SIX, type GridShape } from './Grid';
 import { Infos } from './Infos';
 import { toInstall } from './recommend';
 import type { Layout, NotForMe } from './settings';
@@ -114,7 +114,7 @@ function Games({ games, more, layout, square }: { games: SteamGame[]; /** Not in
   return <div className={`ga-home ga-${layout}`}>{page()}</div>;
 }
 
-/** As many as there are free places in the rows that show for half or more. */
+/** As many as there are free places in the rows that fit whole, so they never make the page scroll. */
 function gamesToInstall(installed: number, rows: number, hidden: NotForMe[]): SteamGame[] {
   const free = FOUR.columns * rows - installed;
   if (!installed || free <= 0) return [];
@@ -156,7 +156,7 @@ export interface HomeGames { games: SteamGame[]; more: SteamGame[]; turn: string
 export function useHome(active: boolean): HomeGames | null {
   const { layout, square, hidden } = useSettings();
   const most = useLive(mostlySquare);
-  const rows = useLive(rowsSeen) || (square || most ? 4 : 3); // a handheld's, until the page has been measured
+  const rows = useLive(rowsThatFit) || (square || most ? 3 : 2); // a handheld's, until the page has been measured
   const [again, look] = useState(0);
   const apps = useLive(installedApps); // a game was installed or uninstalled
   // Steam's folders list a game from the start of its download; that it's done shows as the queue changes, with the mark a moment later.
@@ -169,8 +169,8 @@ export function useHome(active: boolean): HomeGames | null {
   // Read together with the layout, so a layout is never drawn with another one's games.
   const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps]);
   const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, rows, hidden) : []), [games, layout, rows, hidden]);
-  // With games to install on it, the page starts anew when one has been: its tile moves, and the focus with it.
-  const turn = `${layout} ${more.length ? games.length : 'full'}`;
+  // With games to install on it, or about as many as fit, the page starts anew when one is installed or uninstalled: the tiles move, and the focus with them.
+  const turn = `${layout} ${more.length || (layout === 'stage' && games.length <= FOUR.columns * (rows + 1)) ? games.length : 'full'}`;
   const [none, setNone] = useState(false);
   if (active) status.seen = true;
 

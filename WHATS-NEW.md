@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Better: In Stage Left, tiles that all fit on one screen are centred and don't scroll, and games to install only fill whole rows
+
+## 1.1.13 · 2026-12-27
 - New: Deals and Buzz say when their prices and charts were last updated, as the You tab does
 
 ## 1.1.12 · 2026-12-27

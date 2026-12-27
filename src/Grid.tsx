@@ -13,10 +13,13 @@ const RIGHT = 66;
 /** The fades where tiles are cut off. */
 const FADES = [56, 96];
 
-/** How many rows of Stage Left show for half or more before any scrolling; 0 until it has been on screen. */
-export const rowsSeen = new Live(0);
-export function halfSeen(m: { pad: number; stepY: number; height: number }, height: number): number {
-  return Math.max(1, Math.floor((height - m.pad - m.height / 2) / m.stepY) + 1);
+/** Kept free above and below tiles that all fit, for the selected one's glow. */
+const ROOM = 36;
+
+/** How many whole rows of Stage Left fit on the screen; 0 until it has been on screen. */
+export const rowsThatFit = new Live(0);
+export function wholeRows(m: { stepY: number; gapY: number; room: number }, height: number): number {
+  return Math.max(1, Math.floor((height - 2 * m.room + m.gapY) / m.stepY));
 }
 
 /** Tile sizes on a page this large: the width left beside the sidebar is always filled. */
@@ -25,7 +28,7 @@ export function measure(shape: GridShape, width: number, height: number, square 
   const u = Math.min(width / 1920, height / 1200);
   const [left, gapX] = [shape.left * u, shape.gapX * u];
   const w = Math.max(1, (width - left - RIGHT * u - gapX * (shape.columns - 1)) / shape.columns);
-  return { left, width: w, height: w * ratio, stepX: w + gapX, stepY: w * ratio + shape.gapY * u, pad: shape.pad * u, fades: FADES.map((n) => n * u) };
+  return { left, width: w, height: w * ratio, stepX: w + gapX, stepY: w * ratio + shape.gapY * u, gapY: shape.gapY * u, room: ROOM * u, pad: shape.pad * u, fades: FADES.map((n) => n * u) };
 }
 
 /** A grid of posters that draws only the rows near the screen, for libraries of any size. */
@@ -44,12 +47,17 @@ export function Grid({ games, shape, square: always = false, start, grab, isAway
   const [top, setTop] = useState(0);
   const most = useLive(mostlySquare);
   const square = always || most;
-  const m = useMemo(() => measure(shape, size.width, size.page, square), [shape, size, square]);
   const { columns } = shape;
   const rows = Math.ceil(games.length / columns);
+  const all = useMemo(() => measure(shape, size.width, size.page, square), [shape, size, square]);
+  // Stage Left: tiles that all fit stand in the middle and don't scroll. One row is centred across too; a short last row is not, so up and down stay in their column.
+  const fits = shape === FOUR && rows > 0 && rows <= wholeRows(all, size.height);
+  const m = useMemo(() => (fits ? {
+    ...all, pad: Math.max(0, (size.height - rows * all.stepY + all.gapY) / 2), left: all.left + (rows === 1 ? ((columns - games.length) * all.stepX) / 2 : 0),
+  } : all), [all, fits, size, rows, games.length]);
   const at = Math.max(0, games.findIndex((g) => g.appid === picked));
   const row = Math.floor(at / columns);
-  const goal = (r: number) => (r === 0 ? 0 : Math.max(0, m.pad + r * m.stepY - (size.height - m.height) / 2));
+  const goal = (r: number) => (r === 0 || fits ? 0 : Math.max(0, m.pad + r * m.stepY - (size.height - m.height) / 2));
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -83,8 +91,8 @@ export function Grid({ games, shape, square: always = false, start, grab, isAway
     box.current.scrollTop = goal(row);
     setTop(goal(row));
     veil();
-    if (shape === FOUR && size.styled) rowsSeen.set(halfSeen(m, size.height));
-  }, [size, square]);
+    if (shape === FOUR && size.styled) rowsThatFit.set(wholeRows(all, size.height));
+  }, [size, square, fits]);
 
   const focus = useCallback((g: SteamGame) => {
     onFocusGame(g);
@@ -111,7 +119,7 @@ export function Grid({ games, shape, square: always = false, start, grab, isAway
   return (
     <div ref={box} className="ga-grid" onScroll={scrolled} onBlur={leave}>
       {!games.length && <div className="ga-empty">{empty}</div>}
-      <Focusable flow-children="column" navEntryPreferPosition={PREFERRED_CHILD} style={{ position: 'relative', height: m.pad * 2 + rows * m.stepY }}>
+      <Focusable flow-children="column" navEntryPreferPosition={PREFERRED_CHILD} style={{ position: 'relative', height: fits ? size.height : m.pad * 2 + rows * m.stepY }}>
         {draw.map((r) => (
           <Focusable key={r} className="ga-line" flow-children="row" navEntryPreferPosition={MAINTAIN_X} preferredFocus={r === row}
             style={{ top: m.pad + r * m.stepY, height: m.height }}>
