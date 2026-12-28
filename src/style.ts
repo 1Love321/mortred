@@ -92,12 +92,15 @@ export const css = `
 .ga-veil { --veil: calc(var(--u) * 228); --cut: calc(var(--u) * 160); transition: --veil .15s, --cut .15s; }
 .ga-row { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil), #000 calc(100% - var(--cut)), transparent); mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil), #000 calc(100% - var(--cut)), transparent); }
 .ga-row::-webkit-scrollbar { display: none; }
-.ga-row .ga-tile { width: calc(var(--u) * 224); height: calc(var(--u) * 336); }
-.ga-row .ga-tile.ga-square { width: calc(var(--u) * 336); }
+/* Large, Medium and Small tiles. */
+.ga-home { --tall: 336; } .ga-home.ga-medium { --tall: 272; } .ga-home.ga-small { --tall: 224; }
+.ga-row .ga-tile { width: calc(var(--u) * var(--tall) * 2 / 3); height: calc(var(--u) * var(--tall)); }
+.ga-row .ga-tile.ga-square { width: calc(var(--u) * var(--tall)); }
+.ga-small .ga-tile:not(.ga-on) .ga-made .ga-title { visibility: hidden; }
 .ga-shelf .ga-row { top: calc(var(--u) * 124); }
 .ga-footlights .ga-row { bottom: calc(var(--foot) + var(--u) * 52); }
 .ga-about { position: absolute; left: calc(var(--u) * 240); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24 * (1.6 - .6 * var(--t))); }
-.ga-shelf .ga-about { top: calc(var(--u) * 564); }
+.ga-shelf .ga-about { top: calc(var(--u) * (228 + var(--tall))); }
 .ga-footlights .ga-about { top: calc(var(--u) * 170); }
 .ga-stage .ga-about { top: calc(var(--u) * 164); bottom: calc(var(--foot) + var(--u) * 56); width: calc(var(--u) * 531); }
 .ga-stage .ga-about > * { flex: none; }
@@ -131,6 +134,9 @@ export const css = `
 .ga-today b { color: #f4f7fa; }
 .ga-tag { position: absolute; z-index: 1; left: calc(var(--u) * 12); top: calc(var(--u) * 12); display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 48 * (.6 + .4 * var(--t))); padding: 0 calc(var(--u) * 14);
   border-radius: 99px; background: #f4f7fa; color: #0b0f14; font-size: calc(var(--u) * 28 * (.6 + .4 * var(--t))); line-height: 1; white-space: nowrap; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 12) rgba(0,0,0,.45); }
+/* "Installing" on the narrower tiles: the words alone, and on Small as far as the tile goes. */
+.ga-medium .ga-tag:not(.ga-round) svg, .ga-small .ga-tag:not(.ga-round) svg { display: none; }
+.ga-small .ga-tag:not(.ga-round) { left: 0; right: 0; padding: 0; justify-content: center; margin: 0 calc(var(--u) * 4); font-size: calc(var(--u) * 26 * (.6 + .4 * var(--t))); }
 .ga-tag.ga-round { width: calc(var(--u) * 52 * (.6 + .4 * var(--t))); height: calc(var(--u) * 52 * (.6 + .4 * var(--t))); padding: 0; justify-content: center; }
 .ga-tag.ga-round svg { width: 58%; height: 58%; }
 .ga-tag:not(.ga-round) svg { width: .86em; height: .86em; flex: none; }

@@ -38,6 +38,8 @@ export class Live<T> {
 export const gameRunning = new Live(false);
 /** Plugged in, or no battery. Unknown counts as on battery. */
 export const pluggedIn = new Live(false);
+/** The screen in use is a TV or monitor, not the device's own. Null when Steam doesn't tell. */
+export const externalScreen = new Live<boolean | null>(null);
 /** Null without a battery, and until Steam has told. `level` is 0 to 1. */
 export const battery = new Live<{ level: number; charging: boolean } | null>(null);
 /** `bars`: 0 to 3. Steam's own word where it gives one, else what the browser knows. */
@@ -113,6 +115,20 @@ export function followSteam(): () => void {
     const on = tryIt(() => (typeof s === 'string' ? JSON.parse(s) : s).b24HourClock, undefined);
     if (on !== undefined) hours24.set(on === true || Number(on) === 1);
   }), undefined);
+  externalScreen.set(null);
+  const screen = (s?: any) => {
+    const store = tryIt(() => (steam() as any).settingsStore, undefined);
+    const told = [() => s?.bDisplayIsExternal, () => store?.m_Settings?.bDisplayIsExternal, () => store?.m_ClientSettings?.is_external_display?.()]
+      .map((look) => tryIt(look, undefined)).find((v) => typeof v === 'boolean');
+    if (typeof told === 'boolean') externalScreen.set(told);
+  };
+  follow(() => c?.Settings?.RegisterForSettingsChanges?.(screen));
+  screen();
+  // Docked or undocked: the page often gets another size, and Steam's settings a moment later.
+  const waits: ReturnType<typeof setTimeout>[] = [];
+  const resized = () => { waits.splice(0).forEach(clearTimeout); waits.push(setTimeout(screen, 500), setTimeout(screen, 3000)); };
+  steam().addEventListener('resize', resized);
+  hooks.push({ unregister: () => { waits.forEach(clearTimeout); steam().removeEventListener('resize', resized); } });
   inFolders = new Set();
   gone.clear();
   const folders = () => { lookAtFolders().catch(() => {}); };

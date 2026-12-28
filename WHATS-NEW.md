@@ -1,6 +1,10 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: Tile size in the panel: Large, Medium or Small tiles on Home and in the Library, so more games fit on a large screen
+- New: An external display keeps its own tile size, so docking doesn't mean changing it each time
+
+## 1.1.17 · 2026-12-28
 - Fixed: Uninstall asks once, with Steam's own question, instead of twice
 
 ## 1.1.16 · 2026-12-28

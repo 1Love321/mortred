@@ -7,6 +7,8 @@ export type Layout = 'shelf' | 'footlights' | 'wall' | 'stage';
 export const LAYOUTS: [Layout, string][] = [
   ['shelf', 'Top Shelf'], ['footlights', 'Footlights'], ['wall', 'Wall of Fame'], ['stage', 'Stage Left'],
 ];
+export type TileSize = 'large' | 'medium' | 'small';
+export const TILE_SIZES: [TileSize, string][] = [['large', 'Large'], ['medium', 'Medium'], ['small', 'Small']];
 export type Font = 'bitcount' | 'inter';
 /** A game marked Not for me in For You, with its tags, so games like it count less. */
 export interface NotForMe { appid: number; tags: number[] }
@@ -20,6 +22,10 @@ export interface Settings {
   layout: Layout;
   /** Square tiles in Stage Left. */
   square: boolean;
+  /** Home's and the Library's tiles, on the device's own screen. */
+  tiles: TileSize;
+  /** On an external display. Null until chosen there: as on the device. */
+  tilesOut: TileSize | null;
   beta: boolean;
   accent: Accent;
   /** The sidebar's. */
@@ -28,7 +34,7 @@ export interface Settings {
 }
 
 export const TEXT_SIZES = [100, 125, 150];
-const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, beta: false, accent: 'violet', tabs: readTabs(null), hidden: [] };
+const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, tiles: 'large', tilesOut: null, beta: false, accent: 'violet', tabs: readTabs(null), hidden: [] };
 const after = <T,>(list: T[], now: T): T => list[(list.indexOf(now) + 1) % list.length];
 
 export class SettingsStore {
@@ -47,6 +53,8 @@ export class SettingsStore {
       font: s.font === 'inter' || (s.font === undefined && s.pixel === false) ? 'inter' : DEFAULTS.font,
       text: TEXT_SIZES.includes(s.text) ? s.text : DEFAULTS.text,
       layout: LAYOUTS.some(([id]) => id === s.layout) ? s.layout : DEFAULTS.layout,
+      tiles: TILE_SIZES.some(([id]) => id === s.tiles) ? s.tiles : DEFAULTS.tiles,
+      tilesOut: TILE_SIZES.some(([id]) => id === s.tilesOut) ? s.tilesOut : DEFAULTS.tilesOut,
       accent: ACCENTS.some((a) => a.id === s.accent) ? s.accent : DEFAULTS.accent,
       tabs: readTabs(s.tabs),
       hidden: (Array.isArray(s.hidden) ? s.hidden : []).filter((h: any) => Number.isInteger(h?.appid) && Array.isArray(h.tags)),
@@ -63,6 +71,10 @@ export class SettingsStore {
 
   nextTextSize(): void { this.set({ text: after(TEXT_SIZES, this.now.text) }); }
   nextLayout(): void { this.set({ layout: after(LAYOUTS.map(([id]) => id), this.now.layout) }); }
+
+  /** The size on the screen in use. */
+  static tiles = (s: Settings, external: boolean | null): TileSize => (external && s.tilesOut) || s.tiles;
+  nextTiles(external: boolean | null): void { this.set({ [external ? 'tilesOut' : 'tiles']: after(TILE_SIZES.map(([id]) => id), SettingsStore.tiles(this.now, external)) }); }
 
   subscribe = (l: () => void): (() => void) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };
 }
