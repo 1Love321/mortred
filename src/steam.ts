@@ -1,4 +1,4 @@
-import { routerHook, toaster } from '@decky/api';
+import { routerHook } from '@decky/api';
 import { ButtonItem, findModuleExport, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
 import { createElement } from 'react';
 import { KeptByGame } from './kept';
@@ -451,40 +451,34 @@ export const overview = (g: SteamGame): unknown => tryIt(() => steam().appStore.
 export const isFavourite = (g: SteamGame): boolean => tryIt(() => steam().collectionStore.GetCollection('favorite').visibleApps.some((x: SteamGame) => x.appid === g.appid), false);
 export const setFavourite = (g: SteamGame, on: boolean): void => { tryIt(() => steam().collectionStore.SetAppsAsFavorite([g.appid], on), undefined); };
 export const openProperties = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Apps.OpenAppSettingsDialog(g.appid, 'general'), undefined); };
-const UNINSTALLING = 2; // EDisplayStatus
-const leaving = new Set<number>();
+/** The last one asked for: an earlier look ends when there's a new one. */
+let leaving: object | null = null;
+const LOOKS = 300; // seconds, for the player to answer and Steam to remove it; the folders tell of a later one
 /** For a bug report: how the last one went. */
 export let uninstallReport = 'none';
-/** At once, without a question: only after the player said yes to ours. Asked to put its own first, Steam shows nothing in Gaming Mode.
- * Steam doesn't answer the call, so we look whether the game goes. If not, it's asked in another way, and then the player is told. */
+/** Steam puts its question, and nothing goes without a yes there. By link: in Gaming Mode SteamClient.Installs.OpenUninstallWizard does nothing.
+ * We aren't told the answer, so we look whether the game goes. */
 export async function uninstall(g: SteamGame): Promise<void> {
-  if (leaving.has(g.appid)) return;
-  leaving.add(g.appid);
-  const now = () => tryIt(() => steam().appStore.GetAppOverviewByAppID(g.appid) as SteamGame, g) ?? g;
+  const mine = leaving = {};
   const before = uninstalls.get();
-  let way = 'asked';
   try {
-    try { steam().SteamClient.Installs.OpenUninstallWizard([g.appid], true); } catch (e) { way = 'refused'; console.error('[Game Atlas] OpenUninstallWizard', e); }
-    for (let second = 1; ; second++) {
-      uninstallReport = `${g.appid} ${way}, ${second} s`;
-      await new Promise((r) => setTimeout(r, 1000));
-      await lookAtFolders().catch(() => {});
-      if (!isInstalled(now())) {
-        uninstallReport += ', gone';
-        if (uninstalls.get() === before) uninstalls.set(before + 1);
-        return;
-      }
-      if (now().local_per_client_data?.display_status === UNINSTALLING && second < 600) continue; // a large one takes a while
-      if (second === 5) {
-        way += ', then by link';
-        tryIt(() => steam().SteamClient.URL.ExecuteSteamURL(`steam://uninstall/${g.appid}`), undefined);
-      }
-      if (second < 30) continue;
-      uninstallReport += ', still there';
-      tryIt(() => toaster.toast({ title: `${g.display_name} is still installed`, body: "Steam didn't uninstall it. Press X on the game, then use the cog." }), undefined);
-      return;
-    }
-  } finally { leaving.delete(g.appid); }
+    steam().SteamClient.URL.ExecuteSteamURL(`steam://uninstall/${g.appid}`);
+  } catch (e) {
+    console.error('[Game Atlas] uninstall', e);
+    uninstallReport = `${g.appid} refused`;
+    openGamePage(g); // Steam's own is there, under the cog
+    return;
+  }
+  for (let second = 1; second <= LOOKS; second++) {
+    uninstallReport = `${g.appid} asked, ${second} s`;
+    await new Promise((r) => setTimeout(r, 1000));
+    if (leaving !== mine) return;
+    await lookAtFolders().catch(() => {});
+    if (isInstalled(tryIt(() => steam().appStore.GetAppOverviewByAppID(g.appid) as SteamGame, g) ?? g)) continue;
+    uninstallReport += ', gone';
+    if (uninstalls.get() === before) uninstalls.set(before + 1);
+    return;
+  }
 }
 
 /** The page of the SteamGridDB plugin for a game's artwork, as it told Decky; null without the plugin. */

@@ -1,4 +1,4 @@
-// Uninstalling from our game menu: whether Steam does it at once, late, only by the link, or not at all.
+// Uninstalling from our game menu: Steam asks, and the game leaves our pages when it's gone.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { $, act, app, calls, diagnostics, openHome, openLibrary, resetSteam, say, start, steam, stop, tiles, wait } from './steam.mjs';
@@ -9,13 +9,12 @@ const later = globalThis.setTimeout;
 const onError = console.error;
 const file = (ids) => { steam.folders = [{ bIsMounted: true, vecApps: ids.map((nAppID) => ({ nAppID })) }]; };
 const names = () => tiles().map((t) => t.getAttribute('aria-label'));
-const asked = () => calls.filter(([n]) => ['uninstall', 'link', 'toast'].includes(n)).map((c) => c.join(' '));
-/** ☰ on a tile, Uninstall, and yes. */
+const asked = () => calls.filter(([n]) => ['uninstall', 'link'].includes(n)).map((c) => c.join(' '));
+/** ☰ on a tile and Uninstall. */
 const uninstall = async (i) => {
   await act(() => tiles()[i].focus());
   await act(() => tiles()[i].menu({ currentTarget: null }));
   await act(async () => steam.menu.find((m) => m.name === 'Uninstall').pick());
-  await act(() => $('#ask button').click());
 };
 beforeEach(() => {
   localStorage.clear();
@@ -37,12 +36,12 @@ for (const layout of ['shelf', 'footlights', 'wall', 'stage']) {
     await openHome();
     await wait(20);
     await uninstall(1);
-    assert.deepEqual(asked(), ['uninstall 2 true']);
+    assert.deepEqual(asked(), ['link steam://uninstall/2']);
     file([1, 3, 4]); // gone from the folder; the mark stays, and Steam says nothing
     await wait(60);
     assert.deepEqual(names(), ['Game 1', 'Game 3', 'Game 4']);
     assert.ok(document.activeElement.classList.contains('ga-tile'));
-    assert.deepEqual(asked(), ['uninstall 2 true']);
+    assert.deepEqual(asked(), ['link steam://uninstall/2']);
     file([1, 2, 3, 4]); // installed again
     await say('folders');
     await wait(20);
@@ -60,25 +59,18 @@ test('without a word from the folders, the mark going is enough', async () => {
   assert.deepEqual(names(), ['Game 2', 'Game 3', 'Game 4']);
 });
 
-test('Steam does nothing: asked once more by link, then the player is told, and the game stays', async () => {
+test('No in Steam\'s question: nothing changes, and it can be asked again; a late yes still counts', async () => {
   plugin = await start();
   await openHome();
   await uninstall(0);
-  await wait(500);
-  assert.deepEqual(asked(), ['uninstall 1 true', 'link steam://uninstall/1', 'toast Game 1 is still installed']);
-  assert.equal(names().length, 4);
-});
-
-test('a large game that Steam is still removing is not asked for twice', async () => {
-  plugin = await start();
-  await openHome();
+  await wait(300);
+  assert.deepEqual([asked(), names().length], [['link steam://uninstall/1'], 4]);
   await uninstall(0);
-  apps[0].local_per_client_data = { installed: true, display_status: 2 };
-  await wait(400);
-  assert.deepEqual(asked(), ['uninstall 1 true']);
+  await wait(300);
+  assert.deepEqual([asked().length, names().length], [2, 4]);
   file([2, 3, 4]);
   await wait(60);
-  assert.deepEqual([names().length, asked().length], [3, 1]);
+  assert.deepEqual([asked().length, names().length], [2, 3]);
 });
 
 test('Library: it goes from "Installed", and the focus stays among the games', async () => {

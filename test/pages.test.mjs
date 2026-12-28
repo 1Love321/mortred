@@ -927,18 +927,12 @@ test('☰ when Steam\'s menu breaks or is gone: a short one of ours', async () =
   assert.deepEqual(steam.menu.map((m) => m.name), ours);
   steam.menu.slice(2, 4).forEach((m) => m.pick());
   assert.deepEqual(asked.splice(0), [['favourite', [1], true], ['properties', 1, 'general']]);
-  // Uninstall: our question first, and nothing goes without a yes.
-  const press = async (name) => act(() => [...document.querySelectorAll('#ask button')].find((b) => b.textContent === name).click());
+  // Uninstall: Steam asks, not we. Without its way in, its page for the game.
+  window.SteamClient.URL = { ExecuteSteamURL: (u) => asked.push(['link', u]) };
   await act(async () => steam.menu[4].pick());
-  assert.equal($('#ask h1').textContent, 'Uninstall Game 1?');
-  await press('Cancel');
-  assert.deepEqual([$('#ask'), asked], [null, []]);
+  assert.deepEqual(asked.splice(0), [['link', 'steam://uninstall/1']]);
+  delete window.SteamClient.URL;
   await act(async () => steam.menu[4].pick());
-  await press('Uninstall');
-  assert.deepEqual([$('#ask'), asked.splice(0)], [null, [['uninstall', [1], true]]]);
-  steam.noWindows = true;
-  await act(async () => steam.menu[4].pick());
-  steam.noWindows = false;
   assert.deepEqual([asked, calls.at(-1)], [[], ['page', '/library/app/1']]);
   await stop(plugin);
   steam.modules = undefined; // nothing like it in this Steam

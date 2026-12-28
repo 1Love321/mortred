@@ -43,7 +43,6 @@ globalThis.DFL = {
   findModuleByExport: (fits) => steam.modules?.find((m) => Object.values(m).some((e) => fits(e))),
   fakeRenderComponent: (f) => { steam.hooksGone = true; const r = f({}); steam.hooksGone = false; return r; }, // as Decky's: an error leaves them gone
   showContextMenu: (m) => { steam.shown = m; steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
-  ConfirmModal: ({ strTitle, strOKButtonText, strCancelButtonText, onOK, closeModal }) => h('div', { id: 'ask' }, h('h1', null, strTitle), h('button', { onClick: () => { onOK(); closeModal(); } }, strOKButtonText), h('button', { onClick: closeModal }, strCancelButtonText)),
   ModalRoot: ({ children }) => h('div', { id: 'window' }, children),
   showModal: (m) => { if (steam.noWindows) throw new Error('none'); const el = document.body.appendChild(document.createElement('div')); const root = createRoot(el); const close = () => { root.unmount(); el.remove(); }; steam.close = () => act(close); root.render(React.cloneElement(m, { closeModal: close })); },
   ToggleField: ({ label, checked, onChange }) => h('input', { type: 'checkbox', 'aria-label': label, checked, onChange: () => onChange(!checked) }),
@@ -110,7 +109,6 @@ window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIIn
   connect: () => ({
     _version: 3,
     fetchNoCors: (url) => steam.deckyFetch(url),
-    toaster: { toast: (t) => calls.push(['toast', t.title]) },
     call: async (name, ...args) => { if (!steam.backend) throw new Error('no Python part'); return steam.backend(name, ...args); },
     routerHook: {
       addRoute: (path, c) => { routes.set(path, c); }, removeRoute: (path) => { routes.delete(path); },
