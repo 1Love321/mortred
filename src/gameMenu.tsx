@@ -1,4 +1,4 @@
-import { fakeRenderComponent, findModuleByExport, Menu, MenuItem, showContextMenu } from '@decky/ui';
+import { ConfirmModal, fakeRenderComponent, findModuleByExport, Menu, MenuItem, showContextMenu, showModal } from '@decky/ui';
 import { Component, type ComponentType, type ReactNode } from 'react';
 import { isInstalled, type SteamGame } from './games';
 import { artworkPage, canPlay, isFavourite, menu, openArtwork, openGamePage, openProperties, overview, play, setFavourite, uninstall } from './steam';
@@ -52,6 +52,18 @@ function steamMenu(): SteamMenu | null {
 let missing = '';
 let foundChanged = false;
 
+/** B or Cancel leaves everything as it is. */
+function askUninstall(g: SteamGame): void {
+  try {
+    if (!showModal || !ConfirmModal) throw new Error('no window');
+    showModal(<ConfirmModal strTitle={`Uninstall ${g.display_name}?`} strDescription="This removes the game's files from this device. It stays in your library, and you can install it again."
+      strOKButtonText="Uninstall" strCancelButtonText="Cancel" bDestructiveWarning onOK={() => uninstall(g)} />);
+  } catch (e) {
+    console.error('[Game Atlas] uninstall', e);
+    openGamePage(g); // nothing goes without a yes; Steam's own is there, under the cog
+  }
+}
+
 /** Without Steam's menu: the things it's opened for most. */
 function ownChoices(g: SteamGame): Choice[] {
   const favourite = isFavourite(g);
@@ -61,7 +73,7 @@ function ownChoices(g: SteamGame): Choice[] {
     { name: favourite ? 'Remove from favourites' : 'Add to favourites', pick: () => setFavourite(g, !favourite) },
     ...(artworkPage() ? [{ name: 'Change artwork', pick: () => openArtwork(g) }] : []),
     { name: 'Properties', pick: () => openProperties(g) },
-    ...(isInstalled(g) ? [{ name: 'Uninstall', pick: () => uninstall(g) }] : []), // Steam asks first
+    ...(isInstalled(g) ? [{ name: 'Uninstall', pick: () => askUninstall(g) }] : []),
   ];
 }
 

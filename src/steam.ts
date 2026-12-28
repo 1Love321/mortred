@@ -439,8 +439,15 @@ export const overview = (g: SteamGame): unknown => tryIt(() => steam().appStore.
 export const isFavourite = (g: SteamGame): boolean => tryIt(() => steam().collectionStore.GetCollection('favorite').visibleApps.some((x: SteamGame) => x.appid === g.appid), false);
 export const setFavourite = (g: SteamGame, on: boolean): void => { tryIt(() => steam().collectionStore.SetAppsAsFavorite([g.appid], on), undefined); };
 export const openProperties = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Apps.OpenAppSettingsDialog(g.appid, 'general'), undefined); };
-/** Steam's own question comes first. */
-export const uninstall = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Installs.OpenUninstallWizard([g.appid], false), undefined); };
+/** At once, without a question: only after the player said yes to ours. Asked to put its own first, Steam shows nothing in Gaming Mode. */
+export function uninstall(g: SteamGame): void {
+  try {
+    steam().SteamClient.Installs.OpenUninstallWizard([g.appid], true);
+  } catch (e) {
+    console.error('[Game Atlas] OpenUninstallWizard', e);
+    openGamePage(g); // Steam's own is there, under the cog
+  }
+}
 
 /** The page of the SteamGridDB plugin for a game's artwork, as it told Decky; null without the plugin. */
 export function artworkPage(): string | null {

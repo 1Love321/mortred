@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Fixed: Uninstall in our short game menu did nothing. It now asks first, then Steam uninstalls the game
+
+## 1.1.14 · 2026-12-27
 - Better: In Stage Left, tiles that all fit on one screen are centred and don't scroll, and games to install only fill whole rows
 
 ## 1.1.13 · 2026-12-27

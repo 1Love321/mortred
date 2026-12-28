@@ -925,8 +925,21 @@ test('☰ when Steam\'s menu breaks or is gone: a short one of ours', async () =
   await close();
   await act(() => tiles()[0].menu({ currentTarget: null })); // from now on ours at once
   assert.deepEqual(steam.menu.map((m) => m.name), ours);
-  steam.menu.slice(2).forEach((m) => m.pick());
-  assert.deepEqual(asked, [['favourite', [1], true], ['properties', 1, 'general'], ['uninstall', [1], false]]);
+  steam.menu.slice(2, 4).forEach((m) => m.pick());
+  assert.deepEqual(asked.splice(0), [['favourite', [1], true], ['properties', 1, 'general']]);
+  // Uninstall: our question first, and nothing goes without a yes.
+  const press = async (name) => act(() => [...document.querySelectorAll('#ask button')].find((b) => b.textContent === name).click());
+  await act(async () => steam.menu[4].pick());
+  assert.equal($('#ask h1').textContent, 'Uninstall Game 1?');
+  await press('Cancel');
+  assert.deepEqual([$('#ask'), asked], [null, []]);
+  await act(async () => steam.menu[4].pick());
+  await press('Uninstall');
+  assert.deepEqual([$('#ask'), asked.splice(0)], [null, [['uninstall', [1], true]]]);
+  steam.noWindows = true;
+  await act(async () => steam.menu[4].pick());
+  steam.noWindows = false;
+  assert.deepEqual([asked, calls.at(-1)], [[], ['page', '/library/app/1']]);
   await stop(plugin);
   steam.modules = undefined; // nothing like it in this Steam
   plugin = await start();
