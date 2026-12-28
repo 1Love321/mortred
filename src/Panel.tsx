@@ -8,12 +8,12 @@ import { askDevice, deviceReport } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { logoReport } from './logo';
-import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle, useTiles } from './parts';
+import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle } from './parts';
 import { newsReport } from './news';
 import { Privacy, WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
 import { SidebarTabs } from './SidebarTabs';
-import { LAYOUTS, settings, TILE_SIZES } from './settings';
+import { LAYOUTS, settings, SettingsStore, TILE_SIZES } from './settings';
 import { shopReport, wishlistShared } from './shop';
 import { downloadsReport, externalScreen, missingParts, panelReady, uninstallReport } from './steam';
 import { swipeReport } from './swipe';
@@ -73,6 +73,20 @@ function UpdateRows({ updates }: { updates: Updates }) {
   );
 }
 
+/** One for each screen, so the other one's can be set too. Only one if Steam doesn't tell which is in use. */
+function TileSizes() {
+  const now = useSettings();
+  const external = useLive(externalScreen);
+  const row = (name: string, out: boolean) => (
+    <PanelSectionRow key={name}>
+      <ButtonItem layout="below" label={<div className="ga-of"><span>{name}</span>{out === external && <span>In use</span>}</div>} onClick={() => settings.nextTiles(out)}>
+        {TILE_SIZES.find(([id]) => id === SettingsStore.tiles(now, out))![1]}
+      </ButtonItem>
+    </PanelSectionRow>
+  );
+  return external === null ? row('Tile size', false) : <>{row('Tile size, handheld', false)}{row('Tile size, external display', true)}</>;
+}
+
 function AccentRow() {
   const { accent } = useSettings();
   if (!Focusable) return null; // this version of Steam has none; the panel then says our screens are off
@@ -101,9 +115,8 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   const shared = useLive(wishlistShared);
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // for the diagnostics
-  const { motion, font, text, layout, square, hidden, accent } = useSettings();
-  const tiles = useTiles();
   const external = useLive(externalScreen);
+  const { motion, font, text, layout, square, hidden, accent } = useSettings();
   const styled = useRef<HTMLDivElement>(null);
   useStyle(styled);
   const version = `Game Atlas ${pkg.version}${(pkg as { beta?: boolean }).beta ? ' · Beta' : ''}`;
@@ -122,9 +135,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         <PanelSectionRow>
           <ButtonItem layout="below" label="Home layout" onClick={() => settings.nextLayout()}>{LAYOUTS.find(([id]) => id === layout)![1]}</ButtonItem>
         </PanelSectionRow>
-        <PanelSectionRow>
-          <ButtonItem layout="below" label="Tile size" description={external ? 'On this external display' : undefined} onClick={() => settings.nextTiles(external)}>{TILE_SIZES.find(([id]) => id === tiles)![1]}</ButtonItem>
-        </PanelSectionRow>
+        <TileSizes />
         {layout === 'stage' && (
           <PanelSectionRow>
             <ToggleField label="Square artwork" description="For Stage Left. Tall posters are cut to fit" checked={square} onChange={(on: boolean) => settings.set({ square: on })} />

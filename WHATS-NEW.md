@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Better: Tile size has two rows, one for the handheld and one for an external display, so you can set the external one before docking. An external display now starts with Medium
+
+## 1.1.18 · 2026-12-28
 - New: Tile size in the panel: Large, Medium or Small tiles on Home and in the Library, so more games fit on a large screen
 - New: An external display keeps its own tile size, so docking doesn't mean changing it each time
 

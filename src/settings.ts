@@ -24,8 +24,8 @@ export interface Settings {
   square: boolean;
   /** Home's and the Library's tiles, on the device's own screen. */
   tiles: TileSize;
-  /** On an external display. Null until chosen there: as on the device. */
-  tilesOut: TileSize | null;
+  /** On an external display, which is larger. */
+  tilesOut: TileSize;
   beta: boolean;
   accent: Accent;
   /** The sidebar's. */
@@ -34,7 +34,7 @@ export interface Settings {
 }
 
 export const TEXT_SIZES = [100, 125, 150];
-const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, tiles: 'large', tilesOut: null, beta: false, accent: 'violet', tabs: readTabs(null), hidden: [] };
+const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, tiles: 'large', tilesOut: 'medium', beta: false, accent: 'violet', tabs: readTabs(null), hidden: [] };
 const after = <T,>(list: T[], now: T): T => list[(list.indexOf(now) + 1) % list.length];
 
 export class SettingsStore {
@@ -72,8 +72,8 @@ export class SettingsStore {
   nextTextSize(): void { this.set({ text: after(TEXT_SIZES, this.now.text) }); }
   nextLayout(): void { this.set({ layout: after(LAYOUTS.map(([id]) => id), this.now.layout) }); }
 
-  /** The size on the screen in use. */
-  static tiles = (s: Settings, external: boolean | null): TileSize => (external && s.tilesOut) || s.tiles;
+  /** The size on that screen; the device's own when Steam doesn't tell which one is in use. */
+  static tiles = (s: Settings, external: boolean | null): TileSize => (external ? s.tilesOut : s.tiles);
   nextTiles(external: boolean | null): void { this.set({ [external ? 'tilesOut' : 'tiles']: after(TILE_SIZES.map(([id]) => id), SettingsStore.tiles(this.now, external)) }); }
 
   subscribe = (l: () => void): (() => void) => { this.listeners.add(l); return () => { this.listeners.delete(l); }; };

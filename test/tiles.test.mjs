@@ -41,7 +41,7 @@ for (const [layout, across] of [['wall', [6, 8, 10]], ['stage', [4, 5, 6]]]) {
     await openHome();
     assert.equal(columns(), across[2]);
     await press('Tile size');
-    assert.deepEqual([columns(), kept()], [across[0], ['large', null]]);
+    assert.deepEqual([columns(), kept()], [across[0], ['large', 'medium']]);
   });
 }
 
@@ -85,22 +85,28 @@ test('Library: 6, 8 and 10 across, and the selected game stays', async () => {
   assert.deepEqual([columns(), on()], [10, game]);
 });
 
-test('an external display has its own size: the device\'s until changed there, and kept', async () => {
-  begin({ layout: 'wall', tiles: 'medium' });
+test('two rows once Steam tells the screen: each its own default, both can be set at any time, and docking applies the right one', async () => {
+  begin({ layout: 'wall' });
   resetSteam(many(60));
   plugin = await start();
   await openHome();
   await act(() => tiles()[9].focus());
   const game = on();
+  const rows = () => [...document.querySelectorAll('#panel [data-layout]')].map((r) => r.textContent).filter((t) => t.startsWith('Tile size'));
+  assert.deepEqual(rows(), ['Tile sizeLarge']);
+  await say('settings', { bDisplayIsExternal: false });
+  assert.deepEqual([rows(), columns()], [['Tile size, handheldIn useLarge', 'Tile size, external displayMedium'], 6]);
   await say('settings', { bDisplayIsExternal: true });
-  assert.equal(columns(), 8);
-  await press('Tile size');
+  assert.deepEqual([rows(), columns(), on()], [['Tile size, handheldLarge', 'Tile size, external displayIn useMedium'], 8, game]);
+  await press('Tile size, handheld'); // the other screen's: nothing here changes
+  assert.deepEqual([columns(), kept()], [8, ['medium', 'medium']]);
+  await press('Tile size, external display');
   assert.deepEqual([columns(), on(), kept()], [10, game, ['medium', 'small']]);
   await say('settings', { bDisplayIsExternal: false });
   assert.deepEqual([columns(), on()], [8, game]);
-  await press('Tile size');
-  await press('Tile size');
-  assert.deepEqual([columns(), kept()], [6, ['large', 'small']]);
+  await stop(plugin);
+  plugin = await start();
+  await openHome();
   await say('settings', { bDisplayIsExternal: true });
   assert.equal(columns(), 10);
   assert.match(diagnostics(), /screen: external/);

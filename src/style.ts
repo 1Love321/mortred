@@ -184,6 +184,7 @@ export const css = `
 .ga-tabrow.ga-on { box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff; }
 .ga-tabrow.ga-moving { background: #2a3350; transform: scale(1.025); box-shadow: 0 0 0 max(2px, var(--u) * 4) #fff, 0 calc(var(--u) * 18) calc(var(--u) * 36) rgba(0,0,0,.6); }
 /* The panel is as wide as Steam makes it, so its sizes are plain ones. */
+.ga-of { display: flex; justify-content: space-between; gap: 12px; width: 100%; } .ga-of span + span { color: #c4cad6; white-space: nowrap; }
 .ga-accent { padding: 10px 0; } .ga-accent > div:first-child { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; } .ga-accent > div:first-child span { color: #c4cad6; }
 .ga-swatches { display: flex; justify-content: space-between; gap: 6px; padding: 4px 5px; }
 .ga-swatch { flex: 0 1 40px; min-width: 0; aspect-ratio: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; outline: none; transition: transform .12s ease; }
