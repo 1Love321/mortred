@@ -29,7 +29,9 @@ let onDisk: ReadonlySet<number> | null = null;
 export function goByFolders(all: Iterable<SteamGame>, folders: ReadonlySet<number>): void {
   onDisk = folders.size && ![...all].some(marked) ? folders : null;
 }
-export const isInstalled = (g: SteamGame): boolean => (onDisk ? onDisk.has(g.appid) : marked(g));
+/** Games that went from the library folders: Steam takes their mark away only later. */
+export const gone = new Set<number>();
+export const isInstalled = (g: SteamGame): boolean => (onDisk ? onDisk.has(g.appid) : marked(g) && !gone.has(g.appid));
 const recent = (g: SteamGame): number => g.rt_last_time_played_or_installed || g.rt_last_time_played || 0;
 
 /** Installed Steam games, the last played or installed first. */

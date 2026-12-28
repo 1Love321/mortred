@@ -10,7 +10,7 @@ import { mostlySquare } from './shapes';
 import { goTo } from './Rail';
 import { Facts, Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, Veil } from './parts';
 import {
-  downloads, gamesNotHere, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, play,
+  downloads, gamesNotHere, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, play, uninstalls,
 } from './steam';
 
 const LOAD_TRIES = 40; // 20 s
@@ -159,6 +159,7 @@ export function useHome(active: boolean): HomeGames | null {
   const rows = useLive(rowsThatFit) || (square || most ? 3 : 2); // a handheld's, until the page has been measured
   const [again, look] = useState(0);
   const apps = useLive(installedApps); // a game was installed or uninstalled
+  const left = useLive(uninstalls);
   // Steam's folders list a game from the start of its download; that it's done shows as the queue changes, with the mark a moment later.
   const queue = useLive(downloads).apps.join();
   useEffect(() => {
@@ -167,10 +168,11 @@ export function useHome(active: boolean): HomeGames | null {
     return () => clearTimeout(timer);
   }, [queue]);
   // Read together with the layout, so a layout is never drawn with another one's games.
-  const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps]);
+  const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps, left]);
   const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, rows, hidden) : []), [games, layout, rows, hidden]);
   // With games to install on it, or about as many as fit, the page starts anew when one is installed or uninstalled: the tiles move, and the focus with them.
-  const turn = `${layout} ${more.length || (layout === 'stage' && games.length <= FOUR.columns * (rows + 1)) ? games.length : 'full'}`;
+  // After an uninstall it does in every layout: the tile in focus is the one that went.
+  const turn = `${layout} ${more.length || (layout === 'stage' && games.length <= FOUR.columns * (rows + 1)) ? games.length : 'full'} ${left}`;
   const [none, setNone] = useState(false);
   if (active) status.seen = true;
 

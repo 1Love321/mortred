@@ -57,7 +57,7 @@ function askUninstall(g: SteamGame): void {
   try {
     if (!showModal || !ConfirmModal) throw new Error('no window');
     showModal(<ConfirmModal strTitle={`Uninstall ${g.display_name}?`} strDescription="This removes the game's files from this device. It stays in your library, and you can install it again."
-      strOKButtonText="Uninstall" strCancelButtonText="Cancel" bDestructiveWarning onOK={() => uninstall(g)} />);
+      strOKButtonText="Uninstall" strCancelButtonText="Cancel" bDestructiveWarning onOK={() => void uninstall(g)} />);
   } catch (e) {
     console.error('[Game Atlas] uninstall', e);
     openGamePage(g); // nothing goes without a yes; Steam's own is there, under the cog

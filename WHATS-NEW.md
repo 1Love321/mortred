@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Fixed: An uninstalled game leaves Home and the Library right away, and if Steam doesn't uninstall it, Game Atlas asks again and then tells you
+
+## 1.1.15 · 2026-12-28
 - Fixed: Uninstall in our short game menu did nothing. It now asks first, then Steam uninstalls the game
 
 ## 1.1.14 · 2026-12-27
