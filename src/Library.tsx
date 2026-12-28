@@ -3,8 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lastShown } from './Backdrop';
 import { genresOf, isInstalled, ofGenre, type SteamGame } from './games';
 import { ALL, GenreIcon } from './genres';
-import { Grid, SIX } from './Grid';
-import { PREFERRED_CHILD, Press, useBehind, useLive, useSame } from './parts';
+import { Grid, WALL } from './Grid';
+import { PREFERRED_CHILD, Press, useBehind, useLive, useSame, useTiles } from './parts';
 import { goTo } from './Rail';
 import { installedApps, loadLibrary, menu, missingParts, onGameClosed, openGamePage, play, removedGames, tagName, uninstalls, type Library as Loaded } from './steam';
 
@@ -25,6 +25,10 @@ export function LibraryView({ library, removed }: { library: Loaded; removed: Re
   const genre = genres.includes(picked) ? picked : ALL;
   const games = useMemo(() => (genre === ALL ? now.games : ofGenre(now.games, genre)), [now, genre]);
   const start = Math.max(0, games.findIndex((g) => g.appid === last.appid));
+
+  const tiles = useTiles();
+  // Tiles of another size make a new grid. It takes the focus if a game had it.
+  const grabbing = useMemo(() => grabs > 0 || last.appid !== null, [grabs, tiles, now, genre]);
 
   /** The picture that was behind the page before, and it stays that. */
   const [behind] = useState(() => lastShown() ?? games[start] ?? null);
@@ -59,7 +63,7 @@ export function LibraryView({ library, removed }: { library: Loaded; removed: Re
   // With no game to go to, the picked genre takes the focus. It's made anew for that: only a new element can ask for it.
   const grab = !games.length && grabs > 0;
   return (
-    <Focusable className="ga-lib" flow-children="column" onCancelButton={() => goTo('library', 'home')} onCancelActionDescription="Home">
+    <Focusable className={`ga-lib ga-${tiles}`} flow-children="column" onCancelButton={() => goTo('library', 'home')} onCancelActionDescription="Home">
       <div className="ga-kinds">
         <Focusable flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
           {genres.map((id) => (
@@ -70,7 +74,7 @@ export function LibraryView({ library, removed }: { library: Loaded; removed: Re
         </Focusable>
         <h1 className={now === all[0] ? 'ga-title' : 'ga-title ga-within'}>{now !== all[0] && <><span>{now.name}</span><i>·</i></>}<b>{name(over ?? genre)}</b></h1>
       </div>
-      <Grid key={`${now.id} ${genre} ${grabs}`} games={games} shape={SIX} start={start} grab={grabs > 0} isAway={isAway}
+      <Grid key={`${now.id} ${genre} ${grabs} ${tiles}`} games={games} shape={WALL[tiles]} start={start} grab={grabbing} isAway={isAway}
         label={(g) => (canStart(g) ? 'Play' : 'Game page')} onFocusGame={focused} onA={press} onX={openGamePage}
         empty={genre === ALL ? 'No games here.' : `No ${name(genre)} games here.`} />
     </Focusable>

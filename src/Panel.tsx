@@ -8,14 +8,14 @@ import { askDevice, deviceReport } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { logoReport } from './logo';
-import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle } from './parts';
+import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle, useTiles } from './parts';
 import { newsReport } from './news';
 import { Privacy, WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
 import { SidebarTabs } from './SidebarTabs';
-import { LAYOUTS, settings } from './settings';
+import { LAYOUTS, settings, TILE_SIZES } from './settings';
 import { shopReport, wishlistShared } from './shop';
-import { downloadsReport, missingParts, panelReady, uninstallReport } from './steam';
+import { downloadsReport, externalScreen, missingParts, panelReady, uninstallReport } from './steam';
 import { swipeReport } from './swipe';
 import type { Updates } from './updates';
 
@@ -102,13 +102,15 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // for the diagnostics
   const { motion, font, text, layout, square, hidden, accent } = useSettings();
+  const tiles = useTiles();
+  const external = useLive(externalScreen);
   const styled = useRef<HTMLDivElement>(null);
   useStyle(styled);
   const version = `Game Atlas ${pkg.version}${(pkg as { beta?: boolean }).beta ? ' · Beta' : ''}`;
   // For us, not for the player: in Steam's console, when something changes.
   const logged = useRef('');
   useEffect(() => {
-    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}`;
+    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}; screen: ${external === null ? 'not told' : external ? 'external' : 'own'}`;
     if (line !== logged.current) console.info('[Game Atlas]', logged.current = line);
   });
   if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />Steam's own screens are showing: this version of Steam draws panels in another way.</div>;
@@ -119,6 +121,9 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         {lost && <PanelSectionRow><div role="status" style={small}>For You is off until Steam restarts. {lost}</div></PanelSectionRow>}
         <PanelSectionRow>
           <ButtonItem layout="below" label="Home layout" onClick={() => settings.nextLayout()}>{LAYOUTS.find(([id]) => id === layout)![1]}</ButtonItem>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem layout="below" label="Tile size" description={external ? 'On this external display' : undefined} onClick={() => settings.nextTiles(external)}>{TILE_SIZES.find(([id]) => id === tiles)![1]}</ButtonItem>
         </PanelSectionRow>
         {layout === 'stage' && (
           <PanelSectionRow>

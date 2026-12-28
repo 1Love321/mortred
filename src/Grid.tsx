@@ -3,12 +3,16 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FocusEven
 import { rowsToDraw, type SteamGame } from './games';
 import { MAINTAIN_X, PREFERRED_CHILD, Tile, useLive, type TileProps } from './parts';
 import { mostlySquare } from './shapes';
+import type { TileSize } from './settings';
 import { Live } from './steam';
 
-export interface GridShape { columns: number; left: number; gapX: number; gapY: number; ratio: number; pad: number }
+export interface GridShape { columns: number; left: number; gapX: number; gapY: number; ratio: number; pad: number; /** Tiles that all fit stand in the middle. */ centred?: boolean }
 /** Numbers of the 1920 × 1200 mockup, as are those in the styles. */
-export const SIX: GridShape = { columns: 6, left: 240, gapX: 24, gapY: 24, ratio: 1.5, pad: 36 };
-export const FOUR: GridShape = { columns: 4, left: 827, gapX: 24, gapY: 24, ratio: 1.502, pad: 64 };
+const wall = (columns: number): GridShape => ({ columns, left: 240, gapX: 24, gapY: 24, ratio: 1.5, pad: 36 });
+const stage = (columns: number): GridShape => ({ columns, left: 827, gapX: 24, gapY: 24, ratio: 1.502, pad: 64, centred: true });
+/** Wall of Fame and the Library. */
+export const WALL: Record<TileSize, GridShape> = { large: wall(6), medium: wall(8), small: wall(10) };
+export const STAGE: Record<TileSize, GridShape> = { large: stage(4), medium: stage(5), small: stage(6) };
 const RIGHT = 66;
 /** The fades where tiles are cut off. */
 const FADES = [56, 96];
@@ -51,7 +55,7 @@ export function Grid({ games, shape, square: always = false, start, grab, isAway
   const rows = Math.ceil(games.length / columns);
   const all = useMemo(() => measure(shape, size.width, size.page, square), [shape, size, square]);
   // Stage Left: tiles that all fit stand in the middle and don't scroll. One row is centred across too; a short last row is not, so up and down stay in their column.
-  const fits = shape === FOUR && rows > 0 && rows <= wholeRows(all, size.height);
+  const fits = shape.centred && rows > 0 && rows <= wholeRows(all, size.height);
   const m = useMemo(() => (fits ? {
     ...all, pad: Math.max(0, (size.height - rows * all.stepY + all.gapY) / 2), left: all.left + (rows === 1 ? ((columns - games.length) * all.stepX) / 2 : 0),
   } : all), [all, fits, size, rows, games.length]);
@@ -91,7 +95,7 @@ export function Grid({ games, shape, square: always = false, start, grab, isAway
     box.current.scrollTop = goal(row);
     setTop(goal(row));
     veil();
-    if (shape === FOUR && size.styled) rowsThatFit.set(wholeRows(all, size.height));
+    if (shape.centred && size.styled) rowsThatFit.set(wholeRows(all, size.height));
   }, [size, square, fits]);
 
   const focus = useCallback((g: SteamGame) => {
@@ -109,7 +113,7 @@ export function Grid({ games, shape, square: always = false, start, grab, isAway
   const leave = (e: FocusEvent) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) setInGrid(false); };
 
   const above = Math.floor(top / m.stepY);
-  const draw = size.width ? rowsToDraw(rows, above, Math.ceil(size.height / m.stepY) + 1, row) : [];
+  const draw = size.width ? rowsToDraw(rows, above, Math.ceil(size.height / m.stepY) + 1, row, columns > 6 ? 2 : 3) : []; // smaller tiles are more in a row: fewer rows to spare
   // A row number only changes twice or so per screen scrolled, so the grid isn't drawn again for every pixel.
   const scrolled = () => {
     const t = box.current?.scrollTop ?? 0;

@@ -2,13 +2,13 @@ import { Focusable } from '@decky/ui';
 import { useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
-import { FOUR, Grid, rowsThatFit, SIX, type GridShape } from './Grid';
+import { Grid, rowsThatFit, STAGE, WALL, type GridShape } from './Grid';
 import { Infos } from './Infos';
 import { toInstall } from './recommend';
-import type { Layout, NotForMe } from './settings';
+import type { Layout, NotForMe, TileSize } from './settings';
 import { mostlySquare } from './shapes';
 import { goTo } from './Rail';
-import { Facts, Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, Veil } from './parts';
+import { Facts, Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, useTiles, Veil } from './parts';
 import {
   downloads, gamesNotHere, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, play, uninstalls,
 } from './steam';
@@ -75,7 +75,7 @@ function Row({ games, start, now, on, onFocus, onLeave }: {
 }
 
 /** The four layouts. The same game and details, arranged in another way. */
-function Games({ games, more, layout, square }: { games: SteamGame[]; /** Not installed. */ more: SteamGame[]; layout: Layout; square: boolean }) {
+function Games({ games, more, layout, square, tiles }: { games: SteamGame[]; /** Not installed. */ more: SteamGame[]; layout: Layout; square: boolean; tiles: TileSize }) {
   const [start] = useState(() => { // focus is taken once, on opening
     const at = games.findIndex((g) => g.appid === lastApp);
     return at >= 0 ? at : focusIndex(games, places[layout] ?? null);
@@ -106,17 +106,17 @@ function Games({ games, more, layout, square }: { games: SteamGame[]; /** Not in
     wall: () => (
       <div className="ga-page">
         <div className="ga-strip"><Name game={game} /><Facts game={game} /></div>
-        {grid(SIX)}
+        {grid(WALL[tiles])}
       </div>
     ),
-    stage: () => <div className="ga-page">{about}<div className="ga-side">{grid(FOUR)}</div></div>,
+    stage: () => <div className="ga-page">{about}<div className="ga-side">{grid(STAGE[tiles])}</div></div>,
   }[layout];
-  return <div className={`ga-home ga-${layout}`}>{page()}</div>;
+  return <div className={`ga-home ga-${layout} ga-${tiles}`}>{page()}</div>;
 }
 
 /** As many as there are free places in the rows that fit whole, so they never make the page scroll. */
-function gamesToInstall(installed: number, rows: number, hidden: NotForMe[]): SteamGame[] {
-  const free = FOUR.columns * rows - installed;
+function gamesToInstall(installed: number, places: number, hidden: NotForMe[]): SteamGame[] {
+  const free = places - installed;
   if (!installed || free <= 0) return [];
   try { return toInstall({ ...loadPlayed(), hidden }, gamesNotHere(), free); } catch (e) { console.error('[Game Atlas] games to install', e); return []; }
 }
@@ -149,14 +149,16 @@ function read(layout: Layout): SteamGame[] | null {
   }
 }
 
-export interface HomeGames { games: SteamGame[]; more: SteamGame[]; turn: string; layout: Layout; square: boolean }
+export interface HomeGames { games: SteamGame[]; more: SteamGame[]; turn: string; layout: Layout; square: boolean; tiles: TileSize }
 
 /** Home's games, while it's `active`. Null while ours isn't ready: Steam's own shows then, drawn exactly as Steam made it, and it isn't
  * loaded at all while ours is up, so the controller can't reach it. */
 export function useHome(active: boolean): HomeGames | null {
   const { layout, square, hidden } = useSettings();
   const most = useLive(mostlySquare);
-  const rows = useLive(rowsThatFit) || (square || most ? 3 : 2); // a handheld's, until the page has been measured
+  const tiles = useTiles();
+  const { columns } = STAGE[tiles];
+  const rows = useLive(rowsThatFit) || (square || most ? columns - 1 : Math.min(3, columns - 2)); // a handheld's, until the page has been measured
   const [again, look] = useState(0);
   const apps = useLive(installedApps); // a game was installed or uninstalled
   const left = useLive(uninstalls);
@@ -169,10 +171,11 @@ export function useHome(active: boolean): HomeGames | null {
   }, [queue]);
   // Read together with the layout, so a layout is never drawn with another one's games.
   const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps, left]);
-  const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, rows, hidden) : []), [games, layout, rows, hidden]);
+  const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, columns * rows, hidden) : []), [games, layout, columns, rows, hidden]);
   // With games to install on it, or about as many as fit, the page starts anew when one is installed or uninstalled: the tiles move, and the focus with them.
   // After an uninstall it does in every layout: the tile in focus is the one that went.
-  const turn = `${layout} ${more.length || (layout === 'stage' && games.length <= FOUR.columns * (rows + 1)) ? games.length : 'full'} ${left}`;
+  // For tiles of another size too: they move to other rows.
+  const turn = `${layout} ${tiles} ${more.length || (layout === 'stage' && games.length <= columns * (rows + 1)) ? games.length : 'full'} ${left}`;
   const [none, setNone] = useState(false);
   if (active) status.seen = true;
 
@@ -193,8 +196,8 @@ export function useHome(active: boolean): HomeGames | null {
   useEffect(() => (active ? onGameClosed(() => look((n) => n + 1)) : undefined), [active]);
 
   if (!active || (!games.length && !none)) return null;
-  return { games, more, turn, layout, square };
+  return { games, more, turn, layout, square, tiles };
 }
 
-export const HomeView = ({ home: { games, more, turn, layout, square } }: { home: HomeGames }) =>
-  (games.length ? <Games key={turn} games={more.length ? [...games, ...more] : games} more={more} layout={layout} square={square} /> : <None />);
+export const HomeView = ({ home: { games, more, turn, layout, square, tiles } }: { home: HomeGames }) =>
+  (games.length ? <Games key={turn} games={more.length ? [...games, ...more] : games} more={more} layout={layout} square={square} tiles={tiles} /> : <None />);
