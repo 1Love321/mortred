@@ -4,7 +4,7 @@ import pkg from '../package.json';
 import { ACCENTS, accentStyle } from './accent';
 import { artReport } from './art';
 import { viewReport } from './Atlas';
-import { askDevice, deviceReport } from './device';
+import { askDevice, deviceReport, screenReport, useExternal } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { logoReport } from './logo';
@@ -15,7 +15,7 @@ import { played, sessionsReport } from './sessions';
 import { SidebarTabs } from './SidebarTabs';
 import { LAYOUTS, settings, SettingsStore, TILE_SIZES } from './settings';
 import { shopReport, wishlistShared } from './shop';
-import { downloadsReport, externalScreen, missingParts, panelReady, uninstallReport } from './steam';
+import { downloadsReport, missingParts, panelReady, uninstallReport } from './steam';
 import { swipeReport } from './swipe';
 import type { Updates } from './updates';
 
@@ -73,10 +73,10 @@ function UpdateRows({ updates }: { updates: Updates }) {
   );
 }
 
-/** One for each screen, so the other one's can be set too. Only one if Steam doesn't tell which is in use. */
+/** One for each screen, so the other one's can be set too. Only one if the system doesn't tell which is in use. */
 function TileSizes() {
   const now = useSettings();
-  const external = useLive(externalScreen);
+  const external = useExternal();
   const row = (name: string, out: boolean) => (
     <PanelSectionRow key={name}>
       <ButtonItem layout="below" label={<div className="ga-of"><span>{name}</span>{out === external && <span>In use</span>}</div>} onClick={() => settings.nextTiles(out)}>
@@ -115,7 +115,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   const shared = useLive(wishlistShared);
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // for the diagnostics
-  const external = useLive(externalScreen);
+  useExternal(); // for the diagnostics
   const { motion, font, text, layout, square, hidden, accent } = useSettings();
   const styled = useRef<HTMLDivElement>(null);
   useStyle(styled);
@@ -123,7 +123,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   // For us, not for the player: in Steam's console, when something changes.
   const logged = useRef('');
   useEffect(() => {
-    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}; screen: ${external === null ? 'not told' : external ? 'external' : 'own'}`;
+    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}; screen: ${screenReport()}`;
     if (line !== logged.current) console.info('[Game Atlas]', logged.current = line);
   });
   if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />Steam's own screens are showing: this version of Steam draws panels in another way.</div>;

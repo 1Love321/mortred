@@ -5,13 +5,14 @@ import {
 import { timePlayed, type SteamGame } from './games';
 import { Backdrop } from './Backdrop';
 import { openGameMenu } from './gameMenu';
+import { useExternal } from './device';
 import type { Health } from './health';
 import { accentStyle } from './accent';
 import { settings, SettingsStore, type TileSize } from './settings';
 import { Rail, type PageId } from './Rail';
 import { logoAddresses, refreshLogo } from './details';
 import { lookAt, seenOf } from './logo';
-import { externalScreen, genre, posters, type Live } from './steam';
+import { genre, posters, type Live } from './steam';
 import { Status } from './Status';
 import { isSquare, sawShape } from './shapes';
 import { barIsClear, findBar, keepStyle, restoreBar, watchSteamPage, watchSteamTime, type Bar } from './style';
@@ -206,7 +207,7 @@ export interface TileProps {
 }
 
 /** The size of Home's and the Library's tiles, on the screen in use. */
-export const useTiles = (): TileSize => SettingsStore.tiles(useSettings(), useLive(externalScreen));
+export const useTiles = (): TileSize => SettingsStore.tiles(useSettings(), useExternal());
 
 /**
  * Around a row that scrolls sideways: it fades out before the sidebar, as softly as the place of the selected game allows, and at the

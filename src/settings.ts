@@ -72,7 +72,7 @@ export class SettingsStore {
   nextTextSize(): void { this.set({ text: after(TEXT_SIZES, this.now.text) }); }
   nextLayout(): void { this.set({ layout: after(LAYOUTS.map(([id]) => id), this.now.layout) }); }
 
-  /** The size on that screen; the device's own when Steam doesn't tell which one is in use. */
+  /** The size on that screen; the device's own when the system doesn't tell which one is in use. */
   static tiles = (s: Settings, external: boolean | null): TileSize => (external ? s.tilesOut : s.tiles);
   nextTiles(external: boolean | null): void { this.set({ [external ? 'tilesOut' : 'tiles']: after(TILE_SIZES.map(([id]) => id), SettingsStore.tiles(this.now, external)) }); }
 

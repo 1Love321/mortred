@@ -1,6 +1,7 @@
-"""The part of Game Atlas that reads the device: what the battery gives while a game runs, its health, and free space.
+"""The part of Game Atlas that reads the device: what the battery gives while a game runs, its health, free space, and
+which screen is in use.
 
-It only reads, needs no root, and sends nothing anywhere. While no game runs it does nothing at all; while one does, it takes one
+It only reads, needs no root, and sends nothing anywhere. While no game runs it only answers when asked; while one does, it takes one
 reading every 30 seconds, on battery only.
 """
 import asyncio
@@ -14,6 +15,8 @@ import decky
 
 SUPPLIES = "/sys/class/power_supply"
 BLOCKS = "/sys/block"
+SCREENS = "/sys/class/drm"
+OWN = ("eDP", "LVDS", "DSI")  # how a built-in screen is connected
 MOUNTS = "/proc/mounts"
 EVERY = 30  # seconds
 SAVE_AFTER = 10  # readings
@@ -111,6 +114,26 @@ def sd_card():
         if disk and word(BLOCKS, disk[1], "device", "type") == "SD":
             return space(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), part[1]))
     return None
+
+
+def screen():
+    """Whether the picture is on an external display. None when no screen is on, or the device's own isn't among them."""
+    try:
+        names = sorted(os.listdir(SCREENS))
+    except OSError:
+        names = []
+    # card1-eDP-1, card1-HDMI-A-1
+    found = [(n.split("-", 1)[1], word(SCREENS, n, "enabled") == "enabled") for n in names
+             if "-" in n and word(SCREENS, n, "status") == "connected"]
+    own = [on for n, on in found if n.startswith(OWN)]
+    others = [on for n, on in found if not n.startswith(OWN)]
+    if not own:
+        external = None
+    elif any(others):
+        external = True
+    else:
+        external = False if any(own) or not others else None
+    return {"external": external, "report": ", ".join(f"{n} {'on' if on else 'off'}" for n, on in found) or "none"}
 
 
 def clocks():
@@ -214,6 +237,9 @@ recorder = Recorder()
 class Plugin:
     async def playing(self, appid):
         await recorder.play(int(appid or 0))
+
+    async def screen(self):
+        return screen()
 
     async def device(self):
         told = ", ".join(f"{os.path.basename(b)} {word(b, 'status')}: " + " ".join(

@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Fixed: Tile size said the external display was in use on the handheld's own screen. Game Atlas now asks SteamOS which screen is on, not Steam
+
+## 1.1.19 · 2026-12-28
 - Better: Tile size has two rows, one for the handheld and one for an external display, so you can set the external one before docking. An external display now starts with Medium
 
 ## 1.1.18 · 2026-12-28

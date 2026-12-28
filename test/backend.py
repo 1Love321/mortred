@@ -27,6 +27,7 @@ class Case(unittest.TestCase):
         self.dir = tempfile.mkdtemp()
         main.SUPPLIES = os.path.join(self.dir, "supplies")
         main.BLOCKS = os.path.join(self.dir, "block")
+        main.SCREENS = os.path.join(self.dir, "drm")
         main.MOUNTS = os.path.join(self.dir, "mounts")
         main.recorder = main.Recorder()
         if os.path.exists(main.recorder.file()):
@@ -42,6 +43,24 @@ class Case(unittest.TestCase):
         for name, values in supplies.items():
             for k, v in values.items():
                 self.write(f"supplies/{name}/{k}", v)
+
+    def test_screen_in_use(self):
+        def told(**screens):
+            for name, state in screens.items():
+                status, enabled = state.split()
+                self.write(f"drm/card1-{name.replace('_', '-')}/status", status)
+                self.write(f"drm/card1-{name.replace('_', '-')}/enabled", enabled)
+            return asyncio.run(main.Plugin().screen())
+        self.assertEqual(told(), {"external": None, "report": "none"})
+        self.write("drm/version", "drm 1.1.0")
+        self.write("drm/card1/dev", "226:1")
+        self.assertIs(told(DP_1="disconnected disabled")["external"], None)
+        self.assertEqual(told(eDP_1="connected enabled"), {"external": False, "report": "eDP-1 on"})
+        self.assertEqual(told(eDP_1="connected disabled", DP_1="connected enabled"), {"external": True, "report": "DP-1 on, eDP-1 off"})
+        self.assertIs(told(eDP_1="connected enabled")["external"], True)  # both on: Steam's picture goes to the external one
+        self.assertIs(told(DP_1="connected disabled")["external"], False)  # plugged in, but not used
+        self.assertIs(told(eDP_1="connected disabled")["external"], None)  # all off: asleep
+        self.assertIs(told(DP_1="disconnected disabled")["external"], False)
 
     def test_figures(self):
         self.device(BAT1=DECK, ACAD=CHARGER, pad=PAD)
