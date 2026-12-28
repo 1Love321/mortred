@@ -6,7 +6,7 @@ import { ALL, GenreIcon } from './genres';
 import { Grid, SIX } from './Grid';
 import { PREFERRED_CHILD, Press, useBehind, useLive, useSame } from './parts';
 import { goTo } from './Rail';
-import { loadLibrary, menu, missingParts, onGameClosed, openGamePage, play, removedGames, tagName, type Library as Loaded } from './steam';
+import { installedApps, loadLibrary, menu, missingParts, onGameClosed, openGamePage, play, removedGames, tagName, uninstalls, type Library as Loaded } from './steam';
 
 /** Where the player was, for coming back from a game or its page. */
 const last = { category: 'all', genre: ALL, appid: null as number | null };
@@ -29,6 +29,11 @@ export function LibraryView({ library, removed }: { library: Loaded; removed: Re
   /** The picture that was behind the page before, and it stays that. */
   const [behind] = useState(() => lastShown() ?? games[start] ?? null);
   useBehind(behind, true);
+
+  // Uninstalled while in "Installed": the focus went with its tile, so the first one takes it.
+  const left = useLive(uninstalls);
+  const [before] = useState(left);
+  useEffect(() => { if (left !== before && last.appid !== null && !games.some((g) => g.appid === last.appid)) { last.appid = null; setGrabs((n) => n + 1); } }, [left]);
 
   const show = (id: string) => {
     last.category = id;
@@ -91,8 +96,10 @@ function read(removed: ReadonlySet<number>): Loaded | null {
 /** Every game, while the Library is `active`. Null when there's nothing to show: Steam's own is there then. */
 export function useLibrary(active: boolean): { library: Loaded; removed: ReadonlySet<number> } | null {
   const removed = useLive(removedGames);
+  const apps = useLive(installedApps);
+  const left = useLive(uninstalls);
   const [again, look] = useState(0);
-  const library = useMemo(() => (active ? read(removed) : null), [active, removed, again]);
+  const library = useMemo(() => (active ? read(removed) : null), [active, removed, again, apps, left]);
   if (active) status.seen = true;
   useEffect(() => (active ? onGameClosed(() => look((n) => n + 1)) : undefined), [active]);
   return library && { library, removed };

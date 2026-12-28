@@ -2,7 +2,7 @@ import { routerHook } from '@decky/api';
 import { ButtonItem, findModuleExport, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
 import { createElement } from 'react';
 import { KeptByGame } from './kept';
-import { beatenGames, categories, gameId, genreTag, goByFolders, isGame, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
+import { beatenGames, categories, gameId, genreTag, goByFolders, gone, isGame, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
 
 /** Steam's own objects. Read when needed: they can be missing, or change with a Steam update. */
 const steam = () => window as any;
@@ -53,6 +53,25 @@ export function clockText(at: Date, full: boolean): string {
 export const removedGames = new Live<ReadonlySet<number>>(new Set());
 /** Every game in the library folders. Changes when one is installed or uninstalled. */
 export const installedApps = new Live<ReadonlySet<number>>(new Set());
+/** How many times a game was uninstalled: the lists are read again, and the tile in focus may have gone. */
+export const uninstalls = new Live(0);
+/** In folders that are there now, at the last look. */
+let inFolders: ReadonlySet<number> = new Set();
+async function lookAtFolders(): Promise<void> {
+  const all: any[] | null = await steam().SteamClient?.InstallFolder?.GetInstallFolders?.();
+  const apps = (list: any[]) => new Set<number>(list.flatMap((f) => (f?.vecApps ?? []).map((a: any) => a.nAppID)));
+  const set = (live: Live<ReadonlySet<number>>, now: Set<number>) => { // told often during a download: only a change counts
+    if (now.size !== live.get().size || [...now].some((id) => !live.get().has(id))) live.set(now);
+  };
+  const now = apps(all ?? []);
+  const left = all?.length ? [...inFolders].filter((id) => !now.has(id)) : [];
+  now.forEach((id) => { if (!inFolders.has(id)) gone.delete(id); });
+  left.forEach((id) => gone.add(id));
+  inFolders = apps((all ?? []).filter((f) => f?.bIsMounted !== false));
+  set(removedGames, apps((all ?? []).filter((f) => f?.bIsMounted === false)));
+  set(installedApps, now);
+  if (left.length) uninstalls.set(uninstalls.get() + 1);
+}
 /** Button names as printed on this device. */
 export const buttons = new Live({ l1: 'LB', r1: 'RB' });
 
@@ -94,16 +113,9 @@ export function followSteam(): () => void {
     const on = tryIt(() => (typeof s === 'string' ? JSON.parse(s) : s).b24HourClock, undefined);
     if (on !== undefined) hours24.set(on === true || Number(on) === 1);
   }), undefined);
-  const folders = () => {
-    c?.InstallFolder?.GetInstallFolders?.()?.then((all: any[]) => {
-      const apps = (list: any[]) => new Set<number>(list.flatMap((f) => (f?.vecApps ?? []).map((a: any) => a.nAppID)));
-      const set = (live: Live<ReadonlySet<number>>, now: Set<number>) => { // told often during a download: only a change counts
-        if (now.size !== live.get().size || [...now].some((id) => !live.get().has(id))) live.set(now);
-      };
-      set(removedGames, apps((all ?? []).filter((f) => f?.bIsMounted === false)));
-      set(installedApps, apps(all ?? []));
-    })?.catch?.(() => {});
-  };
+  inFolders = new Set();
+  gone.clear();
+  const folders = () => { lookAtFolders().catch(() => {}); };
   follow(() => c?.InstallFolder?.RegisterForInstallFolderChanges?.(folders));
   tryIt(folders, undefined);
   // The Steam Deck's processors are made for it alone: 0405 (LCD) and 0932 (OLED).
@@ -439,8 +451,35 @@ export const overview = (g: SteamGame): unknown => tryIt(() => steam().appStore.
 export const isFavourite = (g: SteamGame): boolean => tryIt(() => steam().collectionStore.GetCollection('favorite').visibleApps.some((x: SteamGame) => x.appid === g.appid), false);
 export const setFavourite = (g: SteamGame, on: boolean): void => { tryIt(() => steam().collectionStore.SetAppsAsFavorite([g.appid], on), undefined); };
 export const openProperties = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Apps.OpenAppSettingsDialog(g.appid, 'general'), undefined); };
-/** Steam's own question comes first. */
-export const uninstall = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Installs.OpenUninstallWizard([g.appid], false), undefined); };
+/** The last one asked for: an earlier look ends when there's a new one. */
+let leaving: object | null = null;
+const LOOKS = 300; // seconds, for the player to answer and Steam to remove it; the folders tell of a later one
+/** For a bug report: how the last one went. */
+export let uninstallReport = 'none';
+/** Steam puts its question, and nothing goes without a yes there. By link: in Gaming Mode SteamClient.Installs.OpenUninstallWizard does nothing.
+ * We aren't told the answer, so we look whether the game goes. */
+export async function uninstall(g: SteamGame): Promise<void> {
+  const mine = leaving = {};
+  const before = uninstalls.get();
+  try {
+    steam().SteamClient.URL.ExecuteSteamURL(`steam://uninstall/${g.appid}`);
+  } catch (e) {
+    console.error('[Game Atlas] uninstall', e);
+    uninstallReport = `${g.appid} refused`;
+    openGamePage(g); // Steam's own is there, under the cog
+    return;
+  }
+  for (let second = 1; second <= LOOKS; second++) {
+    uninstallReport = `${g.appid} asked, ${second} s`;
+    await new Promise((r) => setTimeout(r, 1000));
+    if (leaving !== mine) return;
+    await lookAtFolders().catch(() => {});
+    if (isInstalled(tryIt(() => steam().appStore.GetAppOverviewByAppID(g.appid) as SteamGame, g) ?? g)) continue;
+    uninstallReport += ', gone';
+    if (uninstalls.get() === before) uninstalls.set(before + 1);
+    return;
+  }
+}
 
 /** The page of the SteamGridDB plugin for a game's artwork, as it told Decky; null without the plugin. */
 export function artworkPage(): string | null {

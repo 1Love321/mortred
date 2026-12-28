@@ -61,7 +61,7 @@ function ownChoices(g: SteamGame): Choice[] {
     { name: favourite ? 'Remove from favourites' : 'Add to favourites', pick: () => setFavourite(g, !favourite) },
     ...(artworkPage() ? [{ name: 'Change artwork', pick: () => openArtwork(g) }] : []),
     { name: 'Properties', pick: () => openProperties(g) },
-    ...(isInstalled(g) ? [{ name: 'Uninstall', pick: () => uninstall(g) }] : []), // Steam asks first
+    ...(isInstalled(g) ? [{ name: 'Uninstall', pick: () => void uninstall(g) }] : []), // Steam asks first
   ];
 }
 

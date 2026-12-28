@@ -1,6 +1,15 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- Fixed: Uninstall asks once, with Steam's own question, instead of twice
+
+## 1.1.16 · 2026-12-28
+- Fixed: An uninstalled game leaves Home and the Library right away, and if Steam doesn't uninstall it, Game Atlas asks again and then tells you
+
+## 1.1.15 · 2026-12-28
+- Fixed: Uninstall in our short game menu did nothing. It now asks first, then Steam uninstalls the game
+
+## 1.1.14 · 2026-12-27
 - Better: In Stage Left, tiles that all fit on one screen are centred and don't scroll, and games to install only fill whole rows
 
 ## 1.1.13 · 2026-12-27
