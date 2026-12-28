@@ -15,6 +15,7 @@ tracking and no crash reporting. It never asks for a password, and doesn't use y
 - **Power and battery:** while a game runs on battery, how much power the whole device draws, every 30 seconds. Totals per
   game and day are kept for 30 days. It also reads the battery's health and charge cycles, and the free space on the
   internal storage and SD card.
+- **Screen in use:** whether it's the device's own or an external display, for the tile size. Only while Game Atlas shows.
 - **Your choices:** the settings, and the games you marked "Not for me".
 - **Copies, so pages show at once and offline:** game descriptions, logos and store artwork (at most about 100 MB), game
   updates, prices, charts, the sale dates, and what on your wishlist is on sale.

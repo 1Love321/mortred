@@ -1,7 +1,7 @@
 // Tile size: Large, Medium and Small, on each screen its own.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, diagnostics, openHome, openLibrary, resetSteam, say, start, steam, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, diagnostics, openHome, openLibrary, resetSteam, start, steam, stop, tiles, wait } from './steam.mjs';
 
 let plugin = null;
 let box = 693;
@@ -12,7 +12,9 @@ const begin = (settings) => {
   localStorage.setItem('game-atlas.update-check', String(Date.now()));
   localStorage.setItem('game-atlas.settings', JSON.stringify(settings));
 };
-beforeEach(() => { Object.assign(steam, { folders: [], earned: {}, menu: null }); delete window.settingsStore; });
+beforeEach(() => { Object.assign(steam, { folders: [], earned: {}, menu: null }); steam.backend = null; });
+/** What the Python part says about the screen, and until we've looked. */
+const screen = async (external) => { steam.backend = async (name) => (name === 'screen' ? { external, report: 'eDP-1 on' } : undefined); await wait(3050); };
 afterEach(async () => { if (plugin) await stop(plugin); plugin = null; });
 /** A button in the panel, by its row. */
 const press = (label) => act(() => [...document.querySelectorAll('#panel [data-layout]')].find((r) => r.textContent.startsWith(label)).querySelector('button').click());
@@ -41,7 +43,7 @@ for (const [layout, across] of [['wall', [6, 8, 10]], ['stage', [4, 5, 6]]]) {
     await openHome();
     assert.equal(columns(), across[2]);
     await press('Tile size');
-    assert.deepEqual([columns(), kept()], [across[0], ['large', null]]);
+    assert.deepEqual([columns(), kept()], [across[0], ['large', 'medium']]);
   });
 }
 
@@ -85,36 +87,45 @@ test('Library: 6, 8 and 10 across, and the selected game stays', async () => {
   assert.deepEqual([columns(), on()], [10, game]);
 });
 
-test('an external display has its own size: the device\'s until changed there, and kept', async () => {
-  begin({ layout: 'wall', tiles: 'medium' });
+test('two rows once the system tells the screen: each its own default, both can be set at any time, and docking applies the right one', async () => {
+  begin({ layout: 'wall' });
   resetSteam(many(60));
   plugin = await start();
   await openHome();
   await act(() => tiles()[9].focus());
   const game = on();
-  await say('settings', { bDisplayIsExternal: true });
-  assert.equal(columns(), 8);
-  await press('Tile size');
+  const rows = () => [...document.querySelectorAll('#panel [data-layout]')].map((r) => r.textContent).filter((t) => t.startsWith('Tile size'));
+  assert.deepEqual(rows(), ['Tile sizeLarge']);
+  await screen(false);
+  assert.deepEqual([rows(), columns()], [['Tile size, handheldIn useLarge', 'Tile size, external displayMedium'], 6]);
+  await screen(true);
+  assert.deepEqual([rows(), columns(), on()], [['Tile size, handheldLarge', 'Tile size, external displayIn useMedium'], 8, game]);
+  await press('Tile size, handheld'); // the other screen's: nothing here changes
+  assert.deepEqual([columns(), kept()], [8, ['medium', 'medium']]);
+  await press('Tile size, external display');
   assert.deepEqual([columns(), on(), kept()], [10, game, ['medium', 'small']]);
-  await say('settings', { bDisplayIsExternal: false });
+  await screen(false);
   assert.deepEqual([columns(), on()], [8, game]);
-  await press('Tile size');
-  await press('Tile size');
-  assert.deepEqual([columns(), kept()], [6, ['large', 'small']]);
-  await say('settings', { bDisplayIsExternal: true });
+  await stop(plugin);
+  plugin = await start();
+  await openHome();
+  await screen(true);
   assert.equal(columns(), 10);
   assert.match(diagnostics(), /screen: external/);
 });
 
-test('Steam tells the screen in its settings store only: looked at on start and when the page is resized; not told: one size', async () => {
-  begin({ layout: 'wall', tilesOut: 'small' });
+test('Steam calls the own screen external: not listened to; a screen that is just off changes nothing', async () => {
+  begin({ layout: 'wall' });
   resetSteam(many(60));
+  window.settingsStore = { m_Settings: { bDisplayIsExternal: true }, m_ClientSettings: { is_external_display: () => true } };
+  steam.backend = async (name) => (name === 'screen' ? { external: false, report: 'eDP-1 on' } : undefined);
   plugin = await start();
   await openHome();
+  await wait(50);
   assert.equal(columns(), 6);
-  assert.match(diagnostics(), /screen: not told/);
-  window.settingsStore = { m_ClientSettings: { is_external_display: () => true } };
-  await act(() => window.dispatchEvent(new window.Event('resize')));
-  await wait(600);
-  assert.equal(columns(), 10);
+  assert.match(diagnostics(), /screen: own \(eDP-1 on\)/);
+  assert.match($('#panel').textContent, /Tile size, handheldIn use/);
+  await screen(null);
+  assert.match($('#panel').textContent, /Tile size, handheldIn use/);
+  delete window.settingsStore;
 });

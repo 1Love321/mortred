@@ -32,7 +32,8 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds
   For You's; nothing about play leaves the device. `src/fonts.ts` is generated: Latin subsets of the
   Bitcount and Inter files in `assets/fonts`, as base64, regular weight only.
-- `main.py` is the Python part, for what only the system can tell: the battery's readings and health, and free space. It reads
+- `main.py` is the Python part, for what only the system can tell: the battery's readings and health, free space, and which screen is in use
+  (`/sys/class/drm`, while our pages or the panel are open). It reads
   `/sys/class/power_supply`, on battery and while a game runs only, every 30 seconds, and keeps 30 days in Decky's settings folder for this
   plugin (`power.json`). `src/device.ts` talks to it, `src/YourDevice.tsx` shows it. `src/sessions.ts` keeps the play time by day.
 - No root. It contacts GitHub, to look for a newer version (`src/updates.ts`): at most once a day by itself, never while a game runs; Decky

@@ -1,6 +1,7 @@
 import { call } from '@decky/api';
+import { useSyncExternalStore } from 'react';
 import { Kept } from './kept';
-import { onGameLife, runningGame } from './steam';
+import { gameRunning, Live, onGameLife, runningGame } from './steam';
 
 /** What main.py tells. Null: the device doesn't report it. */
 export interface Space { free: number; total: number }
@@ -33,6 +34,34 @@ export async function askDevice(): Promise<Device | null> {
     return null;
   }
 }
+
+/** The screen in use is a TV or monitor, not the device's own. Null until the system has told, and if it can't. Steam has a word for it
+ * too, but on an Xbox Ally X that says external on the device's own screen. */
+const external = new Live<boolean | null>(null);
+const LOOK_MS = 3000;
+let screens = 'not asked';
+export const screenReport = (): string => `${external.get() === null ? 'not known' : external.get() ? 'external' : 'own'} (${screens})`;
+let looking = false;
+async function lookAtScreen(): Promise<void> {
+  if (looking || (gameRunning.get() && external.get() !== null)) return;
+  looking = true;
+  try {
+    const told = await call<[], { external: boolean | null; report: string }>('screen');
+    screens = String(told?.report);
+    if (typeof told?.external === 'boolean') external.set(told.external); // none is on: just asleep, or changing
+  } catch (e: any) {
+    screens = `failed: ${e?.message ?? e}`;
+  } finally { looking = false; }
+}
+let watching = 0;
+let timer: ReturnType<typeof setInterval>;
+/** Looked at only while something shows it. Docking tells nobody, and the page needn't change its size. */
+const watch = (l: () => void): (() => void) => {
+  const off = external.subscribe(l);
+  if (!watching++) { void lookAtScreen(); timer = setInterval(lookAtScreen, LOOK_MS); }
+  return () => { off(); if (!--watching) clearInterval(timer); };
+};
+export const useExternal = (): boolean | null => useSyncExternalStore(watch, external.get);
 
 /** Tells main.py which game runs, so it takes readings during one and never else. Returns how to stop. */
 export function followPlaying(): () => void {

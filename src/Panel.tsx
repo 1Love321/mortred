@@ -4,18 +4,18 @@ import pkg from '../package.json';
 import { ACCENTS, accentStyle } from './accent';
 import { artReport } from './art';
 import { viewReport } from './Atlas';
-import { askDevice, deviceReport } from './device';
+import { askDevice, deviceReport, screenReport, useExternal } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { logoReport } from './logo';
-import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle, useTiles } from './parts';
+import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle } from './parts';
 import { newsReport } from './news';
 import { Privacy, WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
 import { SidebarTabs } from './SidebarTabs';
-import { LAYOUTS, settings, TILE_SIZES } from './settings';
+import { LAYOUTS, settings, SettingsStore, TILE_SIZES } from './settings';
 import { shopReport, wishlistShared } from './shop';
-import { downloadsReport, externalScreen, missingParts, panelReady, uninstallReport } from './steam';
+import { downloadsReport, missingParts, panelReady, uninstallReport } from './steam';
 import { swipeReport } from './swipe';
 import type { Updates } from './updates';
 
@@ -73,6 +73,20 @@ function UpdateRows({ updates }: { updates: Updates }) {
   );
 }
 
+/** One for each screen, so the other one's can be set too. Only one if the system doesn't tell which is in use. */
+function TileSizes() {
+  const now = useSettings();
+  const external = useExternal();
+  const row = (name: string, out: boolean) => (
+    <PanelSectionRow key={name}>
+      <ButtonItem layout="below" label={<div className="ga-of"><span>{name}</span>{out === external && <span>In use</span>}</div>} onClick={() => settings.nextTiles(out)}>
+        {TILE_SIZES.find(([id]) => id === SettingsStore.tiles(now, out))![1]}
+      </ButtonItem>
+    </PanelSectionRow>
+  );
+  return external === null ? row('Tile size', false) : <>{row('Tile size, handheld', false)}{row('Tile size, external display', true)}</>;
+}
+
 function AccentRow() {
   const { accent } = useSettings();
   if (!Focusable) return null; // this version of Steam has none; the panel then says our screens are off
@@ -101,16 +115,15 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   const shared = useLive(wishlistShared);
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // for the diagnostics
+  useExternal(); // for the diagnostics
   const { motion, font, text, layout, square, hidden, accent } = useSettings();
-  const tiles = useTiles();
-  const external = useLive(externalScreen);
   const styled = useRef<HTMLDivElement>(null);
   useStyle(styled);
   const version = `Game Atlas ${pkg.version}${(pkg as { beta?: boolean }).beta ? ' · Beta' : ''}`;
   // For us, not for the player: in Steam's console, when something changes.
   const logged = useRef('');
   useEffect(() => {
-    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}; screen: ${external === null ? 'not told' : external ? 'external' : 'own'}`;
+    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}; screen: ${screenReport()}`;
     if (line !== logged.current) console.info('[Game Atlas]', logged.current = line);
   });
   if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />Steam's own screens are showing: this version of Steam draws panels in another way.</div>;
@@ -122,9 +135,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         <PanelSectionRow>
           <ButtonItem layout="below" label="Home layout" onClick={() => settings.nextLayout()}>{LAYOUTS.find(([id]) => id === layout)![1]}</ButtonItem>
         </PanelSectionRow>
-        <PanelSectionRow>
-          <ButtonItem layout="below" label="Tile size" description={external ? 'On this external display' : undefined} onClick={() => settings.nextTiles(external)}>{TILE_SIZES.find(([id]) => id === tiles)![1]}</ButtonItem>
-        </PanelSectionRow>
+        <TileSizes />
         {layout === 'stage' && (
           <PanelSectionRow>
             <ToggleField label="Square artwork" description="For Stage Left. Tall posters are cut to fit" checked={square} onChange={(on: boolean) => settings.set({ square: on })} />
