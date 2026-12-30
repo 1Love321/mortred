@@ -1,9 +1,11 @@
+import { isOwnId, ownTimes } from './games';
 import { Live, onGameLife, playtime } from './steam';
 
 /**
  * How long each game was played, by day, from the day this came. Steam only tells the total, so its counter is read as a game starts
  * and again once it has closed; what it grew by is the session, without the time asleep. Kept on this device alone, and what's played on
  * another isn't in it. Nothing runs during a game.
+ * Steam doesn't count for non-Steam games, so those go by a clock that stands still while the device sleeps, and their total is kept too.
  */
 const KEY = 'game-atlas.sessions';
 const KEEP_MS = 60 * 86_400_000;
@@ -14,8 +16,8 @@ const FIRST_MS = 30_000;
 /** Times in ms; `minutes` by Steam's counter. */
 interface Session { appid: number; from: number; to: number; minutes: number }
 /** A game that has started. `count`: the counter then. `to`: closed, though the counter may still have to follow. */
-interface Open { appid: number; from: number; count: number; to?: number }
-interface Kept { done: Session[]; open: Open[] }
+interface Open { appid: number; from: number; count: number; to?: number; /** That clock at the start, and which one it was. */ awake?: number; clock?: number }
+interface Kept { done: Session[]; open: Open[]; /** Of non-Steam games. */ total: Record<string, { minutes: number; at: number }> }
 
 let kept: Kept | null = null;
 /** Goes up with every change. */
@@ -27,11 +29,13 @@ export const sessionsReport = (): string => last;
 const number = (...all: unknown[]) => all.every((n) => typeof n === 'number' && Number.isFinite(n));
 function all(): Kept {
   if (kept) return kept;
-  kept = { done: [], open: [] };
+  kept = { done: [], open: [], total: {} };
+  ownTimes.clear();
   try {
     const was = JSON.parse(localStorage.getItem(KEY) ?? '{}');
     kept.done = (was?.done ?? []).filter((s: any) => number(s?.appid, s?.from, s?.to, s?.minutes));
     kept.open = (was?.open ?? []).filter((o: any) => number(o?.appid, o?.from, o?.count));
+    for (const [id, t] of Object.entries<any>(was?.total ?? {})) if (number(t?.minutes, t?.at)) { kept.total[id] = { minutes: t.minutes, at: t.at }; ownTimes.set(+id, kept.total[id]); }
   } catch { /* damaged: from now on, then */ }
   return kept;
 }
@@ -57,6 +61,20 @@ function settle(o: Open, count: number | null): boolean {
   save();
   return true;
 }
+/** A non-Steam game was on at this moment, for that much longer. */
+function add(appid: number, at: number, minutes = 0): void {
+  const total = { minutes: (all().total[appid]?.minutes ?? 0) + minutes, at };
+  all().total[appid] = total;
+  ownTimes.set(appid, total);
+}
+/** Closed. From before Steam started anew there's no telling how long it was on. */
+function endOwn(o: Open, to: number): void {
+  const minutes = o.clock === performance.timeOrigin ? Math.round(Math.min(performance.now() - o.awake!, to - o.from) / 60_000) : 0;
+  last = `non-Steam: ${Math.round((to - o.from) / 60_000)} min by the clock, ${minutes} awake`;
+  if (minutes > 0) all().done.push({ appid: o.appid, from: o.from, to, minutes });
+  add(o.appid, to, minutes);
+  close(o);
+}
 /** For the last time. When it ended may not be known: then the time it was played for, from its start. */
 function end(o: Open, count: number | null): void {
   if (o.to === undefined && count !== null) o.to = Math.min(Date.now(), o.from + Math.max(1, count - o.count) * 60_000);
@@ -75,6 +93,13 @@ export function followSessions(running: () => boolean): () => void {
   const started = async (appid: number, from: number) => {
     const before = open(appid);
     if (before && before.to === undefined && !old.has(before)) return; // told twice, as with a game that has a launcher
+    if (isOwnId(appid)) {
+      if (before) close(before);
+      all().open.push({ appid, from, count: 0, awake: performance.now(), clock: performance.timeOrigin });
+      add(appid, from);
+      save();
+      return;
+    }
     const count = await playtime(appid);
     if (stopped) return;
     if (before) { end(before, count); close(before); }
@@ -90,6 +115,7 @@ export function followSessions(running: () => boolean): () => void {
   const closed = (appid: number, to: number) => {
     const o = open(appid);
     if (!o || o.to !== undefined) return;
+    if (isOwnId(appid)) { endOwn(o, to); return; }
     o.to = to;
     save();
     LOOKS_MS.forEach((ms, i) => later(() => look(o, i === LOOKS_MS.length - 1), ms));
@@ -105,6 +131,7 @@ export function followSessions(running: () => boolean): () => void {
   later(async () => {
     for (const o of [...all().open]) {
       if (o.to === undefined && running()) continue; // still on
+      if (isOwnId(o.appid)) { close(o); continue; }
       const count = await playtime(o.appid);
       if (stopped || count === null) continue;
       end(o, count);

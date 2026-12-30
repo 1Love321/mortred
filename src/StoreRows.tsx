@@ -6,7 +6,7 @@ import { GenreIcon } from './genres';
 import { Picture, PREFERRED_CHILD, Thumb, Veil } from './parts';
 import { priceNow, type Like, type Price, type Sale } from './shop';
 import type { Spots } from './spots';
-import { gameNamed, menu, openStorePage, tagName } from './steam';
+import { gameNamed, isHidden, menu, openStorePage, tagName } from './steam';
 
 export type Offered = { appid: number; name: string; art: string; tags?: number[] };
 
@@ -85,6 +85,6 @@ export const MightLike = ({ all, spots, onHide, otherwise }: { all: Like[]; spot
   <StoreRow id="likes" className="ga-gallery" name="You might like" all={all} spots={spots} onHide={onHide} otherwise={otherwise}
     about={(l) => {
       const [p, genre] = [priceNow(l.appid), badgeOf(l.tags)];
-      return { say: [genre && tagName(genre), p && `${p.off}% off, ${p.price}`].filter(Boolean).join(', '), beside: l.like && <LikeGame {...l.like} />, genre, off: p?.off };
+      return { say: [genre && tagName(genre), p && `${p.off}% off, ${p.price}`].filter(Boolean).join(', '), beside: l.like && !isHidden(l.like) && <LikeGame {...l.like} />, genre, off: p?.off };
     }} />
 );

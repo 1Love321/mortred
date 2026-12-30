@@ -1,4 +1,4 @@
-import type { SteamGame } from './games';
+import { isNonSteam, isOwnId, type SteamGame } from './games';
 import { askDescription, gameRunning, installedGames, installedApps, logos, removedGames } from './steam';
 
 /**
@@ -30,10 +30,12 @@ function all(): Record<string, Kept> {
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(all())); } catch { /* right for this session */ } };
 
-export const keptDescription = (appid: number): string => all()[appid]?.text ?? '';
+const ADDED = 'Added to Steam by you.'; // Steam knows nothing about it, and nobody is asked
+export const keptDescription = (appid: number): string => (isOwnId(appid) ? ADDED : all()[appid]?.text ?? '');
 
 /** From what's kept, else from Steam; an installed game's is then kept. */
 export async function description(g: SteamGame): Promise<string> {
+  if (isNonSteam(g)) return ADDED;
   const kept = all()[g.appid];
   if (kept && (Date.now() - kept.at < OLD || gameRunning.get())) return kept.text;
   const text = await askDescription(g.appid);

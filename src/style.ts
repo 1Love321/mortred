@@ -160,6 +160,7 @@ export const css = `
 .ga-facts svg { width: 1.1em; height: 1.1em; flex: none; color: #aeb9c6; }
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
 .ga-stage .ga-text { min-height: 4.2em; }
+.ga-when { margin: 0; color: #aeb9c6; } .ga-text:has(+ .ga-when) { min-height: 0; }
 .ga-large .ga-stage .ga-text { -webkit-line-clamp: 2; min-height: 2.8em; }
 /* In a window of Steam's own. */
 .ga-notes { --u: min(100vw / 1920, 100vh / 1200); color: #f4f7fa; font: 400 calc(var(--u) * 28 * var(--t)) / 1.35 'GA Inter', 'Motiva Sans', sans-serif; width: calc(var(--u) * 1120); max-width: 100%; box-sizing: border-box; padding: 0 calc(var(--u) * 8); }
@@ -177,6 +178,14 @@ export const css = `
 .ga-tabrow { flex: none; height: calc(var(--u) * 96); margin: 0 calc(var(--u) * 16); padding: 0 calc(var(--u) * 32); box-sizing: border-box; border-radius: calc(var(--u) * 14); background: #1b2130; outline: none; display: flex; align-items: center; gap: calc(var(--u) * 24);
   font-size: calc(var(--u) * 32 * (.5 + .5 * var(--t))); white-space: nowrap; transition: transform .12s ease; }
 .ga-notes .ga-hint { font-size: calc(var(--u) * 28 * (.5 + .5 * var(--t))); color: #c4cad6; } .ga-note-cards > .ga-hint { margin: 0 calc(var(--u) * 16); } .ga-note-cards > div + .ga-hint { margin-top: calc(var(--u) * 8); } .ga-note-cards:has(.ga-tabrow) { gap: calc(var(--u) * 14); }
+.ga-note-top { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 24); }
+.ga-showall, .ga-hiddenrow b { flex: none; padding: calc(var(--u) * 12) calc(var(--u) * 32); border-radius: calc(var(--u) * 10); background: #2a3242; color: #e3e8ee; font-size: calc(var(--u) * 28 * (.5 + .5 * var(--t))); outline: none; }
+.ga-showall.ga-on, .ga-hiddenrow.ga-on b { background: #f4f7fa; color: #0b0f14; } .ga-showall.ga-on { box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff; }
+.ga-hiddenrow { display: flex; align-items: center; gap: calc(var(--u) * 28); margin: 0 calc(var(--u) * 16); padding: calc(var(--u) * 16) calc(var(--u) * 24); border-radius: calc(var(--u) * 14); background: #171c28; outline: none; } .ga-note-cards:has(.ga-hiddenrow) { gap: calc(var(--u) * 20); }
+.ga-hiddenrow.ga-on { background: #1b2130; box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff; }
+.ga-hiddenrow .ga-thumb { flex: none; width: calc(var(--u) * 72); height: calc(var(--u) * 108); border-radius: calc(var(--u) * 8); overflow: hidden; background: linear-gradient(170deg, #24405f, #4b3a78); }
+.ga-hiddenrow > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 8); } .ga-hiddenrow > div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ga-hiddenrow > div span:first-child { font-size: calc(var(--u) * 36 * (.5 + .5 * var(--t))); } .ga-hiddenrow > div span:last-child { color: #aeb9c6; }
 .ga-tabrow svg { flex: none; width: calc(var(--u) * 40); height: calc(var(--u) * 40); } .ga-tabrow .ga-end { margin-left: auto; }
 .ga-switch { flex: none; margin-left: auto; width: calc(var(--u) * 88); height: calc(var(--u) * 48); padding: calc(var(--u) * 5); box-sizing: border-box; border-radius: calc(var(--u) * 24); background: #1a9fff; display: flex; justify-content: flex-end; }
 .ga-switch::after { content: ''; width: calc(var(--u) * 38); height: calc(var(--u) * 38); border-radius: 50%; background: #fff; }

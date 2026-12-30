@@ -1,6 +1,12 @@
 <!-- What players can see changed, for the panel and the release pages. README.md says how to add to it. -->
 
 ## Next
+- New: Non-Steam games you added to Steam show on Home and in the Library, among your Steam games. One without artwork gets a card with its name
+- New: Hide from Home, in a game's ☰ menu, keeps a game off Home and For You. It stays in the Library
+- New: Hidden games in the panel lists them, to show one or all of them again
+- Better: When a game leaves Home, the one beside it is selected, not the first
+
+## 1.1.20 · 2026-12-28
 - Fixed: Tile size said the external display was in use on the handheld's own screen. Game Atlas now asks SteamOS which screen is on, not Steam
 
 ## 1.1.19 · 2026-12-28

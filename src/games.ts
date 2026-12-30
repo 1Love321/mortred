@@ -18,29 +18,42 @@ export interface SteamGame {
   GetGameID?(): string;
 }
 
-const GAME = 1; // EAppType.Game: no demos, tools, soundtracks or non-Steam shortcuts
+const GAME = 1; // EAppType.Game: no demos, tools or soundtracks
+const SHORTCUT = 0x40000000; // EAppType.Shortcut: what the player added to Steam
 export const ROW = 20;
 
 export const isGame = (g: SteamGame | null | undefined): g is SteamGame => !!g && g.app_type === GAME && !!g.display_name;
+/** Steam makes these numbers up on the device, above those of its own games. They mean nothing to anyone else, and never leave it. */
+export const isOwnId = (appid: number): boolean => appid < 0 || appid >= 0x80000000;
+/** Not from Steam: the player added it. Steam knows no more of it than its name, so it's only on Home and in the Library. */
+export const isNonSteam = (g: SteamGame): boolean => g.app_type === SHORTCUT || isOwnId(g.appid);
+/** What Home and the Library show. */
+export const isShown = (g: SteamGame | null | undefined): g is SteamGame => !!g?.display_name && (g.app_type === GAME || isNonSteam(g));
+/** What Game Atlas itself wrote down of non-Steam games: the minutes played and when last, in ms. sessions.ts fills it. */
+export const ownTimes = new Map<number, { minutes: number; at: number }>();
+export const minutesOf = (g: SteamGame): number => Math.max(g.minutes_playtime_forever ?? 0, ownTimes.get(g.appid)?.minutes ?? 0);
+/** In seconds, 0 for never. */
+export const lastPlayed = (g: SteamGame): number => Math.max(g.rt_last_time_played ?? 0, Math.floor((ownTimes.get(g.appid)?.at ?? 0) / 1000));
 /** Steam leaves `installed` out for a game that isn't, so only true counts. This device's own record goes before the general one. */
 const marked = (g: SteamGame): boolean => (g.local_per_client_data ? g.local_per_client_data.installed : g.installed) === true;
 let onDisk: ReadonlySet<number> | null = null;
 /** Goes by the library folders when no game at all has the mark: Steam then keeps it somewhere else. */
 export function goByFolders(all: Iterable<SteamGame>, folders: ReadonlySet<number>): void {
-  onDisk = folders.size && ![...all].some(marked) ? folders : null;
+  onDisk = folders.size && ![...all].some((g) => !isNonSteam(g) && marked(g)) ? folders : null;
 }
 /** Games that went from the library folders: Steam takes their mark away only later. */
 export const gone = new Set<number>();
-export const isInstalled = (g: SteamGame): boolean => (onDisk ? onDisk.has(g.appid) : marked(g) && !gone.has(g.appid));
-const recent = (g: SteamGame): number => g.rt_last_time_played_or_installed || g.rt_last_time_played || 0;
+export const isInstalled = (g: SteamGame): boolean => (isNonSteam(g) || (onDisk ? onDisk.has(g.appid) : marked(g) && !gone.has(g.appid)));
+const recent = (g: SteamGame): number => Math.max(g.rt_last_time_played_or_installed ?? 0, lastPlayed(g)) || (isNonSteam(g) ? g.rt_purchased_time ?? 0 : 0);
 
-/** Installed Steam games, the last played or installed first. */
+/** Installed games, the last played or installed first. */
 export function recentGames(all: Iterable<SteamGame>, max = ROW): SteamGame[] {
-  return [...all].filter((g) => isGame(g) && isInstalled(g)).sort((a, b) => recent(b) - recent(a)).slice(0, max);
+  return [...all].filter((g) => isShown(g) && isInstalled(g)).sort((a, b) => recent(b) - recent(a)).slice(0, max);
 }
 
 export function gameId(g: SteamGame): string {
-  return g.GetGameID?.() || g.gameid || String(g.appid);
+  const id = g.GetGameID?.() || g.gameid;
+  return id || (isNonSteam(g) ? String((BigInt(g.appid >>> 0) << 32n) | 0x02000000n) : String(g.appid)); // how Steam numbers a non-Steam one
 }
 
 /** The game to focus: the one focused last if it's still there, else the first. */
@@ -64,7 +77,7 @@ export const hours = (minutes: number): string => {
 
 /** The time played in all, or that it hasn't been. Empty when Steam knows of a session but not how long. */
 export const timePlayed = (g: SteamGame): string =>
-  (g.minutes_playtime_forever ? hours(g.minutes_playtime_forever) : g.rt_last_time_played ? '' : 'Not played yet');
+  (minutesOf(g) ? hours(minutesOf(g)) : lastPlayed(g) ? '' : 'Not played yet');
 
 /** "today", "yesterday", "12 days ago", "in October", "in October 2024". */
 export function when(at: number, now = Date.now()): string {
@@ -128,9 +141,9 @@ export const hasUpdate = (g: SteamGame): boolean => isInstalled(g) && UPDATE.has
 
 /** Wall of Fame and Stage Left: every installed game, the played ones first by when, then the rest A to Z. */
 export function wallGames(all: Iterable<SteamGame>): SteamGame[] {
-  const games = [...all].filter((g) => isGame(g) && isInstalled(g));
-  const played = games.filter((g) => g.rt_last_time_played);
-  return [...played.sort((a, b) => b.rt_last_time_played! - a.rt_last_time_played!), ...games.filter((g) => !g.rt_last_time_played).sort(byName)];
+  const games = [...all].filter((g) => isShown(g) && isInstalled(g));
+  const played = games.filter(lastPlayed);
+  return [...played.sort((a, b) => lastPlayed(b) - lastPlayed(a)), ...games.filter((g) => !lastPlayed(g)).sort(byName)];
 }
 
 export interface Collection { id: string; name: string; games: SteamGame[] }
@@ -139,7 +152,7 @@ const byName = (a: SteamGame, b: SteamGame) => (a.sort_as || a.display_name).loc
 
 /** The Library's categories: All, Installed, Updates when there is one, Favourites, then the player's own collections. */
 export function categories(all: SteamGame[], favourites: SteamGame[], own: Collection[], removed: ReadonlySet<number>): Collection[] {
-  const sorted = (list: SteamGame[]) => list.filter(isGame).sort(byName);
+  const sorted = (list: SteamGame[]) => list.filter(isShown).sort(byName);
   const games = sorted(all);
   const updates = games.filter(hasUpdate);
   return [

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { age, hours, type SteamGame } from './games';
+import { age, hours, isNonSteam, lastPlayed, type SteamGame } from './games';
 import { gameNews, keptNews, type News } from './news';
 import { useLive } from './parts';
 import { isPlayed } from './recommend';
@@ -31,7 +31,7 @@ const OUTLINES = [44, 69, 56, 88, 62, 100, 75];
 function why(g: SteamGame, now = new Date(Date.now())): string {
   if (!isPlayed(g)) return 'Play to see your play time';
   const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime() / 1000;
-  return (g.rt_last_time_played ?? 0) >= from || (g.minutes_playtime_last_two_weeks && !g.rt_last_time_played) ? 'Nothing recorded here' : 'No play in the last 7 days';
+  return lastPlayed(g) >= from || (g.minutes_playtime_last_two_weeks && !lastPlayed(g)) ? 'Nothing recorded here' : 'No play in the last 7 days';
 }
 
 /** The last seven days. */
@@ -85,7 +85,7 @@ export function Infos({ game }: { game: SteamGame }) {
     const timer = setTimeout(() => setWaited(appid), WAIT_MS);
     return () => clearTimeout(timer);
   }, [appid]);
-  const known = !!mine || news.done || waited === appid;
+  const known = isNonSteam(game) || !!mine || news.done || waited === appid;
   const first = mine ? [mine.install ? 'Installing' : 'Updating', mine.percent === null ? '' : `${mine.percent}%`] : news.value && [news.value.title, age(news.value.at)];
   return (
     <div className="ga-infos" style={known ? undefined : { visibility: 'hidden' }}>

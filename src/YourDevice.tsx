@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { lasts, size, watts, type Device, type Space } from './device';
 import { PREFERRED_CHILD, Press, Thumb } from './parts';
 import type { Spots } from './spots';
-import { gameNamed, openGamePage } from './steam';
+import { gameNamed, isHidden, openGamePage } from './steam';
 
 const Bar = ({ share }: { share: number }) => <div className="ga-progress"><i style={{ width: `${Math.min(100, Math.max(1, share * 100))}%` }} /></div>;
 
@@ -40,7 +40,7 @@ export function DeviceHealth({ device: { battery: b, internal, sd } }: { device:
 
 /** The heaviest first; only games Steam knows. */
 export const powerGames = (device: Device, most: number) =>
-  device.games.flatMap((g) => { const game = gameNamed(g.appid); return game ? [{ ...g, game }] : []; }).slice(0, most);
+  device.games.flatMap((g) => { const game = gameNamed(g.appid); return game && !isHidden(game) ? [{ ...g, game }] : []; }).slice(0, most);
 
 /** The games take the focus. Without any there's a line to read, and nothing to focus. */
 export function PowerByGame({ device: { battery: b }, games, spots }: { device: Device; games: ReturnType<typeof powerGames>; spots: Spots }) {

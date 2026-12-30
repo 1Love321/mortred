@@ -1,7 +1,7 @@
 # Game Atlas for SteamOS
 
 A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that puts Game Atlas's Home and Library in place of
-Steam's, for Steam games. It adds a For You page, and settings in its Quick Access panel.
+Steam's, for Steam games and the non-Steam games added to Steam. It adds a For You page, and settings in its Quick Access panel.
 
 - `src/index.tsx` replaces the `/library/home` and `/library` pages with one screen, `src/Atlas.tsx`: the sidebar, status and backdrop
   stay, and the view changes inside it without leaving Steam's page. The views are `src/Home.tsx` (four layouts), `src/Library.tsx`

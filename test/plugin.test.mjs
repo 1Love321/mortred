@@ -21,12 +21,12 @@ test('our Home replaces Steam\'s, which is not loaded behind it', async () => {
   assert.deepEqual(names(), ['Game 2', 'Game 3', 'Game 1']);
 });
 
-test('only installed Steam games, played or just installed', async () => {
+test('only installed games, played or just installed', async () => {
   resetSteam([app(1, 1), app(2, 1, { local_per_client_data: { installed: false } }), app(3, 1, { app_type: 1073741824 }),
     app(4, 1, { app_type: 4 }), app(5, 1, { rt_last_time_played: 0, minutes_playtime_forever: 0, rt_last_time_played_or_installed: 9 })]);
   plugin = await start();
   await openHome();
-  assert.deepEqual(names(), ['Game 1', 'Game 5']);
+  assert.deepEqual(names(), ['Game 1', 'Game 3', 'Game 5']);
 });
 
 test('A starts the game once, X opens its page', async () => {
