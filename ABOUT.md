@@ -1,8 +1,10 @@
 # Game Atlas for SteamOS
 
-Game Atlas puts its own Home and Library in place of Steam's, for your Steam games, and adds a For You page.
+Game Atlas puts its own Home and Library in place of Steam's, and adds a For You page. Home and the Library show your
+Steam games and the non-Steam games you added to Steam; For You is about your Steam games.
 
 - **Home** in four layouts, chosen in the Game Atlas panel.
+- **Hide from Home**, in a game's ☰ menu, keeps a game off Home and For You. **Hidden games** in the panel shows it again.
 - **Library** with your games by their artwork.
 - **For You** with three tabs. **Deals**: Steam's sales and your wishlist. **Buzz**: what's trending, played most and selling best on
   Steam. **You**: games you own but haven't played, the newest first, games you might like, your play and your device's health.

@@ -13,6 +13,9 @@ export type Font = 'bitcount' | 'inter';
 /** A game marked Not for me in For You, with its tags, so games like it count less. */
 export interface NotForMe { appid: number; tags: number[] }
 
+/** A game kept off Home and For You, and the library folder it's in, to tell an uninstall from an SD card that's out. */
+export interface OffHome { appid: number; folder?: string }
+
 /** What the player chose in Quick Access. Kept in Steam's own storage, so an update of the plugin keeps it. */
 export interface Settings {
   motion: boolean;
@@ -31,10 +34,11 @@ export interface Settings {
   /** The sidebar's. */
   tabs: Tabs;
   hidden: NotForMe[];
+  offHome: OffHome[];
 }
 
 export const TEXT_SIZES = [100, 125, 150];
-const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, tiles: 'large', tilesOut: 'medium', beta: false, accent: 'violet', tabs: readTabs(null), hidden: [] };
+const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, tiles: 'large', tilesOut: 'medium', beta: false, accent: 'violet', tabs: readTabs(null), hidden: [], offHome: [] };
 const after = <T,>(list: T[], now: T): T => list[(list.indexOf(now) + 1) % list.length];
 
 export class SettingsStore {
@@ -58,6 +62,8 @@ export class SettingsStore {
       accent: ACCENTS.some((a) => a.id === s.accent) ? s.accent : DEFAULTS.accent,
       tabs: readTabs(s.tabs),
       hidden: (Array.isArray(s.hidden) ? s.hidden : []).filter((h: any) => Number.isInteger(h?.appid) && Array.isArray(h.tags)),
+      offHome: (Array.isArray(s.offHome) ? s.offHome : []).filter((h: any) => Number.isInteger(h?.appid))
+        .map((h: any) => ({ appid: h.appid, ...(typeof h.folder === 'string' && { folder: h.folder }) })),
     };
   }
 

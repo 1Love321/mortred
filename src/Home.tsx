@@ -1,12 +1,13 @@
 import { Focusable } from '@decky/ui';
 import { useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
 import { description, keptDescription } from './details';
-import { focusIndex, type SteamGame } from './games';
+import { focusIndex, isNonSteam, lastPlayed, when, type SteamGame } from './games';
 import { Grid, rowsThatFit, STAGE, WALL, type GridShape } from './Grid';
 import { Infos } from './Infos';
 import { toInstall } from './recommend';
 import type { Layout, NotForMe, TileSize } from './settings';
 import { mostlySquare } from './shapes';
+import { neighbour } from './spots';
 import { goTo } from './Rail';
 import { Facts, Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, useTiles, Veil } from './parts';
 import {
@@ -20,6 +21,8 @@ const REST_MS = 250;
 let lastApp: number | null = null;
 /** Each layout's own place, for when it doesn't show that game. */
 const places: Partial<Record<Layout, number>> = {};
+/** The games as last shown: when the one in focus goes, its neighbour takes the focus. */
+let shown: { layout?: Layout; ids: number[] } = { ids: [] };
 
 /** The value, once it has stopped changing for a moment: the picture and text wait until the player rests on a game. */
 export function useRested<T>(value: T): T {
@@ -45,6 +48,7 @@ function About({ game, more = false }: { game: SteamGame; more?: boolean }) {
       <Name game={game} />
       <Facts game={game} />
       <p className="ga-text">{text.appid === game.appid ? text.text : keptDescription(game.appid)}</p>
+      {isNonSteam(game) && <p className="ga-when">{lastPlayed(game) ? `Last played ${when(lastPlayed(game) * 1000)}` : 'Not played yet'}</p>}
       {more && <Infos game={game} />}
     </>
   );
@@ -78,8 +82,11 @@ function Row({ games, start, now, on, onFocus, onLeave }: {
 function Games({ games, more, layout, square, tiles }: { games: SteamGame[]; /** Not installed. */ more: SteamGame[]; layout: Layout; square: boolean; tiles: TileSize }) {
   const [start] = useState(() => { // focus is taken once, on opening
     const at = games.findIndex((g) => g.appid === lastApp);
-    return at >= 0 ? at : focusIndex(games, places[layout] ?? null);
+    if (at >= 0) return at;
+    const next = shown.layout === layout && lastApp !== null ? neighbour(lastApp, shown.ids, games.map((g) => g.appid)) : undefined;
+    return focusIndex(games, next ?? places[layout] ?? null);
   });
+  useEffect(() => { shown = { layout, ids: games.map((g) => g.appid) }; }, [games, layout]);
   const [picked, setPicked] = useState(games[start].appid);
   const [inTiles, setInTiles] = useState(true);
   const game = games.find((g) => g.appid === picked) ?? games[0];
@@ -154,7 +161,7 @@ export interface HomeGames { games: SteamGame[]; more: SteamGame[]; turn: string
 /** Home's games, while it's `active`. Null while ours isn't ready: Steam's own shows then, drawn exactly as Steam made it, and it isn't
  * loaded at all while ours is up, so the controller can't reach it. */
 export function useHome(active: boolean): HomeGames | null {
-  const { layout, square, hidden } = useSettings();
+  const { layout, square, hidden, offHome } = useSettings();
   const most = useLive(mostlySquare);
   const tiles = useTiles();
   const { columns } = STAGE[tiles];
@@ -170,12 +177,12 @@ export function useHome(active: boolean): HomeGames | null {
     return () => clearTimeout(timer);
   }, [queue]);
   // Read together with the layout, so a layout is never drawn with another one's games.
-  const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps, left]);
+  const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps, left, offHome]);
   const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, columns * rows, hidden) : []), [games, layout, columns, rows, hidden]);
   // With games to install on it, or about as many as fit, the page starts anew when one is installed or uninstalled: the tiles move, and the focus with them.
-  // After an uninstall it does in every layout: the tile in focus is the one that went.
+  // After an uninstall, or when one is hidden, it does in every layout: the tile in focus is the one that went.
   // For tiles of another size too: they move to other rows.
-  const turn = `${layout} ${tiles} ${more.length || (layout === 'stage' && games.length <= columns * (rows + 1)) ? games.length : 'full'} ${left}`;
+  const turn = `${layout} ${tiles} ${more.length || (layout === 'stage' && games.length <= columns * (rows + 1)) ? games.length : 'full'} ${left} ${offHome.map((h) => h.appid)}`;
   const [none, setNone] = useState(false);
   if (active) status.seen = true;
 

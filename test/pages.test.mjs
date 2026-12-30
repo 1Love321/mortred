@@ -910,7 +910,7 @@ test("☰ opens Steam's own menu for the game in focus", async () => {
 });
 
 test('☰ when Steam\'s menu breaks or is gone: a short one of ours', async () => {
-  const ours = ['Play', 'Game page', 'Add to favourites', 'Properties', 'Uninstall'];
+  const ours = ['Play', 'Game page', 'Add to favourites', 'Hide from Home', 'Properties', 'Uninstall'];
   steam.modules = steamsMenu(() => { throw new Error('changed'); });
   resetSteam(many(3));
   const asked = [];
@@ -925,14 +925,14 @@ test('☰ when Steam\'s menu breaks or is gone: a short one of ours', async () =
   await close();
   await act(() => tiles()[0].menu({ currentTarget: null })); // from now on ours at once
   assert.deepEqual(steam.menu.map((m) => m.name), ours);
-  steam.menu.slice(2, 4).forEach((m) => m.pick());
+  [2, 4].forEach((i) => steam.menu[i].pick());
   assert.deepEqual(asked.splice(0), [['favourite', [1], true], ['properties', 1, 'general']]);
   // Uninstall: Steam asks, not we. Without its way in, its page for the game.
   window.SteamClient.URL = { ExecuteSteamURL: (u) => asked.push(['link', u]) };
-  await act(async () => steam.menu[4].pick());
+  await act(async () => steam.menu[5].pick());
   assert.deepEqual(asked.splice(0), [['link', 'steam://uninstall/1']]);
   delete window.SteamClient.URL;
-  await act(async () => steam.menu[4].pick());
+  await act(async () => steam.menu[5].pick());
   assert.deepEqual([asked, calls.at(-1)], [[], ['page', '/library/app/1']]);
   await stop(plugin);
   steam.modules = undefined; // nothing like it in this Steam

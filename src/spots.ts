@@ -1,8 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 /** What had the focus last, for each tab of For You and each row in it, as "row:which". For as long as Steam runs. */
 const ofTab = new Map<string, string>();
 const ofRow = new Map<string, string>();
+/** What each tab showed last, in order. */
+const ofPage = new Map<string, string[]>();
+
+/** The one next to what's gone from a list, or else before it, that's still there. */
+export function neighbour<T>(gone: T, before: T[], now: T[]): T | undefined {
+  const at = before.indexOf(gone);
+  return at < 0 ? undefined : [...before.slice(at + 1), ...before.slice(0, at).reverse()].find((x) => now.includes(x));
+}
 
 export interface Spots {
   /** What takes the focus when the tab opens. */ start: string | undefined;
@@ -11,7 +19,8 @@ export interface Spots {
 }
 /** `all`: what can have the focus in this tab, the first choice first. `take`: whether it takes the focus at all. */
 export function useSpots(tab: string, all: string[], take: boolean): Spots {
-  const [start] = useState(() => { const was = ofTab.get(tab); return !take ? undefined : was && all.includes(was) ? was : all[0]; });
+  const [start] = useState(() => { const was = ofTab.get(tab); return !take ? undefined : was && all.includes(was) ? was : (was && neighbour(was, ofPage.get(tab) ?? [], all)) || all[0]; });
+  useEffect(() => { ofPage.set(tab, all); });
   return {
     start,
     seen: (spot) => { ofTab.set(tab, spot); const [row, which] = spot.split(':'); ofRow.set(row, which); },

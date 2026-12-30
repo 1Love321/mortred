@@ -1,6 +1,6 @@
 # Game Atlas privacy policy
 
-*Last updated: 26 December 2026*
+*Last updated: 30 December 2026*
 
 ## Game Atlas for SteamOS
 
@@ -10,19 +10,21 @@ tracking and no crash reporting. It never asks for a password, and doesn't use y
 ### What it reads and keeps on your device
 
 - **From Steam on your device:** your game library, with play times, achievements, artwork, collections and what is
-  downloading; your profile picture; your Steam account number; and the country Steam has for your connection, for prices.
-- **Play sessions:** when you played which game on this device and for how long, for the last 60 days.
+  downloading; the name, number and artwork of non-Steam games you added to Steam; your profile picture; your Steam account number; and the country Steam has for your connection, for prices.
+- **Play sessions:** when you played which game on this device and for how long, for the last 60 days. For non-Steam games
+  also how long you played them in all, as Steam doesn't count that.
 - **Power and battery:** while a game runs on battery, how much power the whole device draws, every 30 seconds. Totals per
   game and day are kept for 30 days. It also reads the battery's health and charge cycles, and the free space on the
   internal storage and SD card.
 - **Screen in use:** whether it's the device's own or an external display, for the tile size. Only while Game Atlas shows.
-- **Your choices:** the settings, and the games you marked "Not for me".
+- **Your choices:** the settings, the games you marked "Not for me", and the games you hid from Home with the library
+  folder each is in.
 - **Copies, so pages show at once and offline:** game descriptions, logos and store artwork (at most about 100 MB), game
   updates, prices, charts, the sale dates, and what on your wishlist is on sale.
 
 All of it stays on this device, in Steam's own storage and in Decky's settings folder. Suggestions are worked out on the
 device; your play times and what you like aren't sent anywhere. If you remove the plugin, it stops reading and
-connecting. What it kept may stay behind in those two places on your device.
+connecting. Non-Steam games are never looked up: their names and numbers are in none of the requests below. What it kept may stay behind in those two places on your device.
 
 ### What it connects to
 

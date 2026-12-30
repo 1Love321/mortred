@@ -33,9 +33,9 @@ const button = (text) => [...document.querySelectorAll('#panel button')].find((b
 const toggle = (name) => act(() => $(`#panel input[aria-label="${name}"]`).click());
 
 test("our Library replaces Steam's, sorted by name", async () => {
-  await begin([app(1, 1, { display_name: 'Zed' }), app(2, 1, { display_name: 'Abe' }), app(3, 1, { app_type: 1073741824 })]);
+  await begin([app(1, 1, { display_name: 'Zed' }), app(2, 1, { display_name: 'Abe' }), app(3, 1, { app_type: 1073741824, display_name: 'Mine' }), app(4, 1, { app_type: 4 })]);
   assert.equal(steamHome.mounted, 0);
-  assert.deepEqual(names(), ['Abe', 'Zed']);
+  assert.deepEqual(names(), ['Abe', 'Mine', 'Zed']);
   assert.equal(title(), 'All genres');
   assert.equal(document.activeElement.getAttribute('aria-label'), 'Abe');
 });

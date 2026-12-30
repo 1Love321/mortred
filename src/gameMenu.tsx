@@ -1,13 +1,14 @@
 import { fakeRenderComponent, findModuleByExport, Menu, MenuItem, showContextMenu } from '@decky/ui';
-import { Component, type ComponentType, type ReactNode } from 'react';
-import { isInstalled, type SteamGame } from './games';
-import { artworkPage, canPlay, isFavourite, menu, openArtwork, openGamePage, openProperties, overview, play, setFavourite, uninstall } from './steam';
+import { cloneElement, Component, isValidElement, type ComponentType, type ReactNode } from 'react';
+import { isInstalled, isNonSteam, type SteamGame } from './games';
+import { artworkPage, canPlay, isFavourite, isHidden, menu, openArtwork, openGamePage, openProperties, overview, play, removedGames, setFavourite, setHidden, uninstall, watchRemoval } from './steam';
 
 type Choice = { name: string; pick(): void };
 type SteamMenu = ComponentType<{ overview: unknown; client: string; launchSource: number }>;
 
 /** For a bug report: which menu came up last. */
 export let menuReport = 'not opened';
+export const homeChoiceReport = (): string => added;
 
 const source = (f: unknown) => (typeof f === 'function' ? Function.prototype.toString.call(f) : '');
 /** Steam's menu failed when it was drawn: not tried again until a restart. */
@@ -52,16 +53,72 @@ function steamMenu(): SteamMenu | null {
 let missing = '';
 let foundChanged = false;
 
+/** For an installed game, also one on an SD card that's out. A moment later: the menu then has gone, and the focus is back on the page. */
+function homeChoice(g: SteamGame): Choice | null {
+  const hidden = isHidden(g);
+  if (!hidden && !isInstalled(g) && !removedGames.get().has(g.appid)) return null;
+  return { name: hidden ? 'Show on Home' : 'Hide from Home', pick: () => { setTimeout(() => setHidden(g.appid, !hidden), 100); } };
+}
+
+let added = 'not drawn';
+/** Steam's menu as it's about to be drawn, with our choice in it. Anything unexpected: exactly as it was. */
+function withOurs(drawn: any, g: SteamGame): any {
+  try {
+    const ours = homeChoice(g);
+    if (!ours) return drawn;
+    const list = drawn?.props?.children;
+    if (!MenuItem || !isValidElement(drawn) || list === undefined || typeof list === 'function') { added = 'no place for ours'; return drawn; }
+    const all: any[] = Array.isArray(list) ? [...list] : [list];
+    if (all.some((c) => c?.key === OURS)) return drawn;
+    const does = (word: RegExp) => all.findIndex((c) => word.test(source(c?.props?.onSelected)));
+    const [favourite, properties] = [does(/favou?rite/i), does(/AppProperties|AppSettingsDialog/)];
+    all.splice(favourite >= 0 ? favourite + 1 : properties >= 0 ? properties : all.length, 0, <MenuItem key={OURS} onSelected={ours.pick}>{ours.name}</MenuItem>);
+    added = favourite >= 0 ? 'after favourites' : properties >= 0 ? 'before properties' : 'at the end';
+    return cloneElement(drawn, { children: all } as object);
+  } catch (e) { console.error('[Game Atlas] game menu', e); added = 'failed'; return drawn; }
+}
+const OURS = 'game-atlas-home';
+/** Steam's own menu, unchanged for everyone else, and one that differs from it only in our choice. */
+const own = new WeakMap<object, any>();
+function ourKind(Inner: any): any {
+  if (typeof Inner !== 'function') return null;
+  if (!own.has(Inner)) {
+    own.set(Inner, Inner.prototype?.isReactComponent || Inner.prototype?.render
+      ? class extends Inner {
+        render() {
+          const drawn = super.render();
+          // Steam's way of following changes puts another `render` on the menu as it's first drawn.
+          if (Object.prototype.hasOwnProperty.call(this, 'render')) {
+            const theirs = this.render;
+            this.render = () => withOurs(theirs.call(this), this.props.overview);
+          }
+          return withOurs(drawn, this.props.overview);
+        }
+      }
+      : (p: any) => withOurs(Inner(p), p.overview));
+  }
+  return own.get(Inner);
+}
+/** Theirs only hands the page's navigator on to the menu, so it can be asked for that here. */
+function Ours({ menu: Theirs, ...props }: { menu: SteamMenu; overview: unknown; client: string; launchSource: number }) {
+  const drawn: any = (Theirs as any)(props);
+  const Kind = isValidElement(drawn) ? ourKind(drawn.type) : null;
+  if (!Kind) { added = 'no place for ours'; return drawn; }
+  return <Kind key={drawn.key} {...drawn.props} />;
+}
+
 /** Without Steam's menu: the things it's opened for most. */
 function ownChoices(g: SteamGame): Choice[] {
   const favourite = isFavourite(g);
+  const home = homeChoice(g);
   return [
     ...(canPlay(g) ? [{ name: 'Play', pick: () => play(g) }] : []),
     { name: 'Game page', pick: () => openGamePage(g) },
     { name: favourite ? 'Remove from favourites' : 'Add to favourites', pick: () => setFavourite(g, !favourite) },
+    ...(home ? [home] : []),
     ...(artworkPage() ? [{ name: 'Change artwork', pick: () => openArtwork(g) }] : []),
     { name: 'Properties', pick: () => openProperties(g) },
-    ...(isInstalled(g) ? [{ name: 'Uninstall', pick: () => void uninstall(g) }] : []), // Steam asks first
+    ...(isInstalled(g) && !isNonSteam(g) ? [{ name: 'Uninstall', pick: () => void uninstall(g) }] : []), // Steam asks first
   ];
 }
 
@@ -87,7 +144,8 @@ export function openGameMenu(g: SteamGame, from: EventTarget | null): void {
   if (Theirs && showContextMenu) {
     try {
       menuReport = `Steam's, ${foundChanged ? 'changed by a plugin' : 'as it is'}`;
-      showContextMenu(<OrOurs game={g}><Theirs overview={overview(g)} client="mostavailable" launchSource={100} /></OrOurs>, from ?? undefined);
+      showContextMenu(<OrOurs game={g}><Ours menu={Theirs} overview={overview(g)} client="mostavailable" launchSource={100} /></OrOurs>, from ?? undefined);
+      if (isNonSteam(g)) void watchRemoval(g);
       return;
     } catch (e) { console.error('[Game Atlas] game menu', e); }
   }

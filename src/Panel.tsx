@@ -5,8 +5,9 @@ import { ACCENTS, accentStyle } from './accent';
 import { artReport } from './art';
 import { viewReport } from './Atlas';
 import { askDevice, deviceReport, screenReport, useExternal } from './device';
-import { menuReport } from './gameMenu';
+import { homeChoiceReport, menuReport } from './gameMenu';
 import type { Health } from './health';
+import { HiddenGames } from './HiddenGames';
 import { logoReport } from './logo';
 import { barFound, PREFERRED_CHILD, Press, useLive, useSettings, useStyle } from './parts';
 import { newsReport } from './news';
@@ -15,7 +16,7 @@ import { played, sessionsReport } from './sessions';
 import { SidebarTabs } from './SidebarTabs';
 import { LAYOUTS, settings, SettingsStore, TILE_SIZES } from './settings';
 import { shopReport, wishlistShared } from './shop';
-import { downloadsReport, missingParts, panelReady, uninstallReport } from './steam';
+import { downloadsReport, missingParts, nonSteamReport, panelReady, uninstallReport } from './steam';
 import { swipeReport } from './swipe';
 import type { Updates } from './updates';
 
@@ -123,7 +124,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   // For us, not for the player: in Steam's console, when something changes.
   const logged = useRef('');
   useEffect(() => {
-    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}; screen: ${screenReport()}`;
+    const line = `bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; hide from Home: ${homeChoiceReport()}; non-Steam: ${nonSteamReport()}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}; uninstall: ${uninstallReport}; logo: ${logoReport()}; screen: ${screenReport()}`;
     if (line !== logged.current) console.info('[Game Atlas]', logged.current = line);
   });
   if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />Steam's own screens are showing: this version of Steam draws panels in another way.</div>;
@@ -142,6 +143,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
           </PanelSectionRow>
         )}
         <SidebarTabs />
+        <HiddenGames />
         {shared === false && !lost && (
           <PanelSectionRow><div style={small}>For You can show what's on sale from your wishlist, but Steam shares none for your account. If yours isn't empty, set your Steam profile › Edit Profile › Privacy Settings › Game details to Public.</div></PanelSectionRow>
         )}

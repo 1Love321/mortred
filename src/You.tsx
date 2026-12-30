@@ -11,7 +11,7 @@ import { settings } from './settings';
 import { storeSays, type Like } from './shop';
 import { leaveSpot, useSpots, type Spots } from './spots';
 import { MightLike } from './StoreRows';
-import { canPlay, downloads, gameNamed, install, installedApps, latestAchievement, menu, openDownloads, openGamePage, ownedGames, ownPicture, play, posters, type Earned } from './steam';
+import { canPlay, downloads, gameNamed, install, installedApps, isHidden, latestAchievement, menu, openDownloads, openGamePage, ownedGames, ownPicture, play, posters, type Earned } from './steam';
 import { DeviceHealth, PowerByGame, powerGames } from './YourDevice';
 
 /** The latest achievement, to show at once. */
@@ -19,7 +19,7 @@ const lastEarned = new Kept<{ name: string; at: number; appid: number; icon?: st
 function earnedBefore(): Earned | undefined {
   const e = lastEarned.get()?.value;
   const game = e && gameNamed(e.appid);
-  return game ? { name: e.name, at: e.at, game, icon: ownPicture(e.icon) } : undefined;
+  return game && !isHidden(game) ? { name: e.name, at: e.at, game, icon: ownPicture(e.icon) } : undefined;
 }
 
 const OWN = 'Owned, not played yet';
@@ -108,7 +108,7 @@ function Cards({ played, again, most, spots, alone, take }: { played: Played; ag
 
 /** What's about the player and the device, on one screen: games to start and games to buy, three cards, and the power by game with the device's health. */
 export function You({ played, device, likes, onHide, take }: { played: Played; device: Device | null; likes: Like[]; onHide(l: Like): void; /** Whether the focus is ours to take. */ take: RefObject<boolean> }) {
-  const { text } = useSettings();
+  const { text, offHome } = useSettings();
   const all = useMemo(() => notPlayedYet(played, ownedGames()), [played]);
   const again = useMemo(() => pickUpAgain(played), [played]);
   const most = useMemo(() => mostPlayed(played.games), [played]);
@@ -118,7 +118,7 @@ export function You({ played, device, likes, onHide, take }: { played: Played; d
   const few = qualifying(played).length < MIN_QUALIFYING;
   const earned = earnedBefore();
   const can = [...all.map((g) => `own:${g.appid}`), ...likes.map((l) => `likes:${l.appid}`), ...(again ? ['card:again'] : []), ...(most.length ? ['card:most'] : []), ...(earned ? ['card:earned'] : []), ...power.map((g) => `power:${g.appid}`)];
-  return <Shown key={[...all.map((g) => g.appid), '', ...likes.map((l) => l.appid)].join()} {...{ played, device, likes, onHide, take: !!take.current, all, again, most, power, few, can, onPicked: setPicked }} />;
+  return <Shown key={[...all.map((g) => g.appid), '', ...likes.map((l) => l.appid), '', ...offHome.map((h) => h.appid)].join()} {...{ played, device, likes, onHide, take: !!take.current, all, again, most, power, few, can, onPicked: setPicked }} />;
 }
 /** Drawn anew when either row changes, so the focus has its place. */
 function Shown({ played, device, likes, onHide, take, all, again, most, power, few, can, onPicked }: {

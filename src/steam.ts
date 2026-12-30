@@ -2,7 +2,8 @@ import { routerHook } from '@decky/api';
 import { ButtonItem, findModuleExport, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
 import { createElement } from 'react';
 import { KeptByGame } from './kept';
-import { beatenGames, categories, gameId, genreTag, goByFolders, gone, isGame, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
+import { beatenGames, categories, gameId, genreTag, goByFolders, gone, isGame, isInstalled, isNonSteam, isOwnId, isShown, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
+import { settings } from './settings';
 
 /** Steam's own objects. Read when needed: they can be missing, or change with a Steam update. */
 const steam = () => window as any;
@@ -64,6 +65,7 @@ async function lookAtFolders(): Promise<void> {
     if (now.size !== live.get().size || [...now].some((id) => !live.get().has(id))) live.set(now);
   };
   const now = apps(all ?? []);
+  tidyHidden(all ?? []);
   const left = all?.length ? [...inFolders].filter((id) => !now.has(id)) : [];
   now.forEach((id) => { if (!inFolders.has(id)) gone.delete(id); });
   left.forEach((id) => gone.add(id));
@@ -72,6 +74,62 @@ async function lookAtFolders(): Promise<void> {
   set(installedApps, now);
   if (left.length) uninstalls.set(uninstalls.get() + 1);
 }
+
+// ---- Hidden from Home ----
+
+export const isHidden = (g: { appid: number }): boolean => settings.get().offHome.some((h) => h.appid === g.appid);
+/** Which library folder each game is in, as last told. */
+const folderOf = new Map<number, string>();
+/** Keeps a game off Home and For You, or shows it there again. */
+export function setHidden(appid: number, on: boolean): void {
+  const folder = folderOf.get(appid);
+  const others = settings.get().offHome.filter((h) => h.appid !== appid);
+  settings.set({ offHome: on ? [...others, { appid, ...(folder !== undefined && { folder }) }] : others });
+}
+/** For a non-Steam game: it was in Steam's list since this plugin started, so when it isn't it was removed. */
+const seenHere = new Set<number>();
+/** Hidden games that seem to be gone, and since when. */
+const suspects = new Map<number, number>();
+let lookAgain: ReturnType<typeof setTimeout> | undefined;
+const SURE_MS = 4_000;
+const UNSEEN_MS = 60_000; // Steam may still be adding them to its list
+/**
+ * An uninstalled game is no longer hidden: installed again, it's back on Home. One on an SD card that's out stays hidden, so only a folder
+ * that's there and doesn't have the game counts. Steam's lists can be short for a moment, so it takes two looks.
+ */
+function tidyHidden(all: any[]): void {
+  const key = (f: any) => String(f?.strFolderPath ?? f?.nFolderIndex ?? '');
+  const now = new Map<number, string>(all.flatMap((f) => (f?.vecApps ?? []).map((a: any) => [Number(a.nAppID), key(f)] as const)));
+  const there = new Map(all.filter((f) => f?.bIsMounted !== false).map((f) => [key(f), f?.vecApps?.length ?? 0]));
+  const loaded = libraryLoaded();
+  const isGone = ({ appid, folder }: { appid: number; folder?: string }) => {
+    if (isOwnId(appid)) { const here = !!gameNamed(appid); if (here) seenHere.add(appid); return loaded && !here; }
+    const at = folder ?? folderOf.get(appid);
+    return loaded && !now.has(appid) && at !== undefined && there.has(at) && (there.get(at)! > 0 || folderOf.get(appid) === at);
+  };
+  const { offHome } = settings.get();
+  const time = Date.now();
+  const drop = new Set<number>();
+  let wait = 0;
+  for (const h of offHome) {
+    if (!isGone(h)) { suspects.delete(h.appid); continue; }
+    const sure = isOwnId(h.appid) && !seenHere.has(h.appid) ? UNSEEN_MS : SURE_MS;
+    const since = suspects.get(h.appid);
+    if (since !== undefined && time - since >= sure) { drop.add(h.appid); suspects.delete(h.appid); continue; }
+    if (since === undefined) suspects.set(h.appid, time);
+    wait = Math.max(wait, sure);
+  }
+  now.forEach((folder, appid) => folderOf.set(appid, folder));
+  const left = offHome.filter((h) => !drop.has(h.appid)).map((h) => { const folder = now.get(h.appid) ?? h.folder; return folder === h.folder ? h : { ...h, folder }; });
+  if (left.some((h, i) => h !== offHome[i]) || left.length !== offHome.length) settings.set({ offHome: left });
+  clearTimeout(lookAgain);
+  if (wait) lookAgain = setTimeout(() => { lookAtFolders().catch(() => {}); }, wait + 500);
+}
+/** For the window with the hidden games: what's gone since goes from it. */
+export const checkHidden = (): void => { lookAtFolders().catch(() => {}); };
+/** Those Steam still knows, the last hidden first. */
+export const hiddenGames = (): SteamGame[] => settings.get().offHome.map((h) => gameNamed(h.appid)).filter((g): g is SteamGame => !!g).reverse();
+
 /** Button names as printed on this device. */
 export const buttons = new Live({ l1: 'LB', r1: 'RB' });
 
@@ -80,10 +138,11 @@ export function followSteam(): () => void {
   const c = steam().SteamClient;
   const hooks: any[] = [];
   const follow = (f: () => any) => { try { hooks.push(f()); } catch { /* that part stays as it is */ } };
-  const running = new Set<number>();
+  const running = new Set<number | string>();
   gameRunning.set(tryIt(() => !!steam().SteamUIStore?.IsAnyAppRunning?.(), false));
   follow(() => c?.GameSessions?.RegisterForAppLifetimeNotifications?.((e: any) => {
-    if (e?.bRunning) running.add(e.unAppID); else running.delete(e?.unAppID);
+    const which = e?.unAppID || `non-Steam ${e?.nInstanceID}`; // Steam gives those no number here
+    if (e?.bRunning) running.add(which); else running.delete(which);
     gameRunning.set(running.size > 0);
   }));
   told = nothingTold();
@@ -115,6 +174,9 @@ export function followSteam(): () => void {
   }), undefined);
   inFolders = new Set();
   gone.clear();
+  folderOf.clear();
+  seenHere.clear();
+  suspects.clear();
   const folders = () => { lookAtFolders().catch(() => {}); };
   follow(() => c?.InstallFolder?.RegisterForInstallFolderChanges?.(folders));
   tryIt(folders, undefined);
@@ -122,7 +184,7 @@ export function followSteam(): () => void {
   tryIt(() => c?.System?.GetSystemInfo?.()?.then((i: any) => {
     if (/Custom APU 0(405|932)/i.test(i?.sCPUName ?? '')) buttons.set({ l1: 'L1', r1: 'R1' });
   })?.catch?.(() => {}), undefined);
-  return () => hooks.forEach((h) => { try { h?.unregister?.(); } catch { /* already gone */ } });
+  return () => { clearTimeout(lookAgain); hooks.forEach((h) => { try { h?.unregister?.(); } catch { /* already gone */ } }); };
 }
 
 function followNetwork(net: any, follow: (f: () => any) => void): { unregister(): void } {
@@ -153,23 +215,38 @@ function followNetwork(net: any, follow: (f: () => any) => void): { unregister()
   return { unregister() { w.removeEventListener('online', tell); w.removeEventListener('offline', tell); } };
 }
 
-/** The games the player hasn't hidden. */
+/** What the player added to Steam and hasn't hidden there. Steam may keep it apart from its list of games. */
+function nonSteamGames(): SteamGame[] {
+  const w = steam();
+  const all: SteamGame[] = [...tryIt(() => [...w.collectionStore.deckDesktopApps.visibleApps], []), ...tryIt(() => [...w.appStore.allApps], [])];
+  return [...new Map(all.filter((g) => isShown(g) && isNonSteam(g) && !tryIt(() => w.collectionStore.BIsHidden(g.appid), false)).map((g) => [g.appid, g])).values()];
+}
+/** For a bug report: what Steam records of them. No names. */
+export function nonSteamReport(): string {
+  const all = nonSteamGames();
+  const n = (f: (g: SteamGame) => unknown) => all.filter(f).length;
+  return `${all.length}, marked installed ${n((g) => g.local_per_client_data?.installed ?? g.installed)}, with last played ${n((g) => g.rt_last_time_played)}, play time ${n((g) => g.minutes_playtime_forever)}, date added ${n((g) => g.rt_purchased_time)}, id ${n((g) => g.GetGameID?.() || g.gameid)}`;
+}
+
+/** The games the player hasn't hidden in Steam. */
 function visibleGames(): SteamGame[] {
   const w = steam();
   const visible = w.collectionStore?.allGamesCollection?.visibleApps;
-  const games = visible?.length ? [...visible]
+  const steams: SteamGame[] = visible?.length ? [...visible]
     : (w.appStore?.allApps ?? []).filter((g: SteamGame) => !w.collectionStore?.BIsHidden?.(g.appid));
+  const known = new Set(steams.map((g) => g?.appid));
+  const games = [...steams, ...nonSteamGames().filter((g) => !known.has(g.appid))];
   goByFolders(games, installedApps.get());
   return games;
 }
 
 /** For keeping their details; empty while Steam is still loading its library. */
-export const installedGames = (): SteamGame[] => tryIt(() => visibleGames().filter((g) => isGame(g) && isInstalled(g)), []);
+export const installedGames = (): SteamGame[] => tryIt(() => visibleGames().filter((g) => isShown(g) && isInstalled(g)), []);
 
 /** The games on Home; empty while Steam is still loading its library, or with no games. */
 export function loadGames(all: boolean): SteamGame[] {
   const gone = removedGames.get();
-  const here = visibleGames().filter((g) => !gone.has(g?.appid));
+  const here = visibleGames().filter((g) => g && !gone.has(g.appid) && !isHidden(g));
   return all ? wallGames(here) : recentGames(here);
 }
 
@@ -178,10 +255,10 @@ export const libraryLoaded = (): boolean => !!steam().appStore?.allApps?.length 
 
 export interface Library { categories: Collection[]; isBeaten: (g: SteamGame) => boolean }
 
-/** What For You goes by. */
+/** What For You goes by: Steam's games, without those hidden from Home. */
 export function loadPlayed(): { games: SteamGame[]; isBeaten: (g: SteamGame) => boolean; favourites: ReadonlySet<number> } {
   const { categories: all, isBeaten } = loadLibrary(removedGames.get());
-  const list = (id: string) => all.find((c) => c.id === id)?.games ?? [];
+  const list = (id: string) => all.find((c) => c.id === id)?.games.filter((g) => isGame(g) && !isHidden(g)) ?? [];
   return { games: list('all'), isBeaten, favourites: new Set(list('favourites').map((g) => g.appid)) };
 }
 
@@ -189,7 +266,7 @@ export function loadPlayed(): { games: SteamGame[]; isBeaten: (g: SteamGame) => 
 export function ownedGames(): SteamGame[] {
   const w = steam();
   const borrowed = (g: any) => tryIt(() => g.BIsBorrowed?.() === true, false) || tryIt(() => w.appStore.GetAppOverviewByAppID(g.appid).BIsBorrowed?.() === true, false);
-  return tryIt(() => visibleGames().filter((g) => isGame(g) && !removedGames.get().has(g.appid) && !borrowed(g)), []);
+  return tryIt(() => visibleGames().filter((g) => isGame(g) && !removedGames.get().has(g.appid) && !isHidden(g) && !borrowed(g)), []);
 }
 /** Those to install, for the empty spots of Stage Left. */
 export const gamesNotHere = (): SteamGame[] => ownedGames().filter((g) => !isInstalled(g));
@@ -223,6 +300,7 @@ const known = new KeptByGame<Achievements | null>('game-atlas.achievements', (v)
 export const keptAchievements = (appid: number): Achievements | null => known.get(appid)?.value ?? null;
 /** Null for a game without achievements. The numbers are Steam's own where it gives them, as on its page for the game. */
 export async function achievements(appid: number): Promise<Achievements | null> {
+  if (isOwnId(appid)) return null;
   const w = steam();
   let list: any[] = [];
   let failed = false;
@@ -251,7 +329,7 @@ export function loadLibrary(removed: ReadonlySet<number>): Library {
     const p = progress.GetAchievementProgress(id);
     return (typeof p === 'number' ? p : p?.all_unlocked ? 100 : p?.percentage ?? 0) >= 100;
   }, false);
-  return { categories: categories(all, favourites, own, removed), isBeaten: (g) => beaten.has(g.appid) || allEarned(g.appid) };
+  return { categories: categories(all, favourites, own, removed), isBeaten: (g) => beaten.has(g.appid) || (!isNonSteam(g) && allEarned(g.appid)) };
 }
 
 const local = (u: string) => (/^[a-z]+:/i.test(u) ? u : `https://steamloopback.host/${u.replace(/^\//, '')}`);
@@ -260,10 +338,16 @@ function addresses(asks: (() => any)[]): string[] {
   return [...new Set(urls.filter((u): u is string => typeof u === 'string' && !!u))].map(local);
 }
 
+/** For a non-Steam game only pictures on this device: a web address would have its number in it. */
+const picturesOf = (g: SteamGame, asks: (() => any)[]): string[] => {
+  const all = addresses(asks);
+  return isNonSteam(g) ? all.filter((u) => /^(https:\/\/steamloopback\.host\/|data:|blob:)/i.test(u)) : all;
+};
+
 /** Poster addresses to try in order: the player's own art, Steam's, then the usual place for it. */
 export function posters(g: SteamGame): string[] {
   const s = steam().appStore;
-  return addresses([
+  return picturesOf(g, [
     () => s.GetCustomVerticalCapsuleURLs?.(g),
     () => s.GetVerticalCapsuleURLForApp?.(g),
     () => s.GetCachedVerticalCapsuleURL?.(g),
@@ -280,7 +364,7 @@ function icons(appid: number): string[] {
 
 /** Wide pictures for behind Home, from this device only: Steam's last address is on the web. */
 export function heroes(g: SteamGame): string[] {
-  return addresses([
+  return picturesOf(g, [
     () => (steam().appDetailsStore?.GetHeroImages?.(g)?.rgHeroImages ?? []).slice(0, 4),
     () => steam().appStore?.GetCustomHeroImageURLs?.(g),
     () => `/assets/${g.appid}/library_hero.jpg`,
@@ -289,7 +373,7 @@ export function heroes(g: SteamGame): string[] {
 
 /** The game's logo, the player's own first; from this device only, like the pictures above. */
 export function logos(g: SteamGame): string[] {
-  return addresses([
+  return picturesOf(g, [
     () => steam().appStore?.GetCustomLogoImageURLs?.(g),
     () => (steam().appDetailsStore?.GetLogoImages?.(g)?.rgLogoImages ?? []).slice(0, 4),
     () => `/assets/${g.appid}/logo.png`,
@@ -298,6 +382,7 @@ export function logos(g: SteamGame): string[] {
 
 export const tagName = (tag: number): string => tryIt(() => String(steam().appStore.GetLocalizationForStoreTag(tag) ?? ''), '');
 export function genre(g: SteamGame): string {
+  if (isNonSteam(g)) return 'Non-Steam';
   const tag = genreTag(g);
   return tag ? tagName(tag) : '';
 }
@@ -325,16 +410,40 @@ export function onGameClosed(callback: () => void): () => void {
   return () => { clearTimeout(timer); try { hook?.unregister?.(); } catch { /* already gone */ } };
 }
 
-/** The Steam game that runs already, for when this plugin is loaded during one; else 0. */
-export const runningGame = (): number => tryIt(() => { const g = steam().SteamUIStore.MainRunningApp; return g && isGame(g) ? g.appid : 0; }, 0);
+/** The game that runs already, for when this plugin is loaded during one; else 0. */
+export const runningGame = (): number => tryIt(() => { const g = steam().SteamUIStore.MainRunningApp; return isShown(g) ? (g as SteamGame).appid : 0; }, 0);
 /** A game Steam knows, installed or not. */
 export const gameNamed = (appid: number): SteamGame | null => tryIt(() => { const g = steam().appStore.GetAppOverviewByAppID(appid); return g?.display_name ? g : null; }, null as any);
-/** Tells of every Steam game that starts or closes. Returns how to stop. */
+/** The non-Steam game started from here last. */
+let started = { appid: 0, at: 0 };
+const nonSteamOn = (): number[] => {
+  const s = steam().SteamUIStore;
+  return [...tryIt(() => [...s.RunningApps], []), tryIt(() => s.MainRunningApp, null)].filter((g) => g && isNonSteam(g)).map((g) => g.appid);
+};
+/** Tells of every game that starts or closes. Returns how to stop. */
 export function onGameLife(tell: (appid: number, runs: boolean) => void): () => void {
+  // Steam tells of a non-Steam game without its number, only which run of a game it is. So we look which one is running, for a moment.
+  const already = [...new Set(nonSteamOn())];
+  const on = new Map<unknown, number>();
+  const looks = new Map<unknown, ReturnType<typeof setTimeout>>();
+  const find = (run: unknown, tries: number) => {
+    looks.delete(run);
+    const appid = nonSteamOn().find((id) => ![...on.values(), ...already].includes(id)) ?? (tries === 0 && Date.now() - started.at < 90_000 ? started.appid : 0);
+    if (appid) { on.set(run, appid); tell(appid, true); } else if (tries) looks.set(run, setTimeout(() => find(run, tries - 1), 1000));
+  };
+  const nonSteam = (run: unknown, runs: boolean) => {
+    if (runs) { if (!on.has(run) && !looks.has(run)) find(run, 5); return; }
+    clearTimeout(looks.get(run));
+    if (looks.delete(run)) return;
+    const appid = on.get(run) ?? already.shift();
+    on.delete(run);
+    if (appid) tell(appid, false);
+  };
   const hook = tryIt(() => steam().SteamClient.GameSessions.RegisterForAppLifetimeNotifications((e: any) => {
-    if (e?.unAppID > 0 && tryIt(() => isGame(steam().appStore.GetAppOverviewByAppID(e.unAppID)), false)) tell(e.unAppID, !!e.bRunning);
+    if (e?.unAppID === 0) nonSteam(e.nInstanceID, !!e.bRunning);
+    else if (e && tryIt(() => isShown(steam().appStore.GetAppOverviewByAppID(e.unAppID)), false)) tell(e.unAppID, !!e.bRunning);
   }), null as any);
-  return () => tryIt(() => hook?.unregister?.(), undefined);
+  return () => { looks.forEach((t) => clearTimeout(t)); looks.clear(); tryIt(() => hook?.unregister?.(), undefined); };
 }
 /** Steam's own count of the minutes a game was played in all; the higher of its two places, as either can be behind. Null: not known. */
 export async function playtime(appid: number): Promise<number | null> {
@@ -350,6 +459,7 @@ let lastStart = 0;
 export function play(g: SteamGame): void {
   if (Date.now() - lastStart < 1500) return; // one press can arrive as both a button and a click
   lastStart = Date.now();
+  if (isNonSteam(g)) started = { appid: g.appid, at: lastStart };
   try {
     steam().SteamClient.Apps.RunGame(gameId(g), '', -1, 100); // 100: from the library's game page
   } catch (e) {
@@ -477,6 +587,19 @@ export async function uninstall(g: SteamGame): Promise<void> {
     if (isInstalled(tryIt(() => steam().appStore.GetAppOverviewByAppID(g.appid) as SteamGame, g) ?? g)) continue;
     uninstallReport += ', gone';
     if (uninstalls.get() === before) uninstalls.set(before + 1);
+    return;
+  }
+}
+
+/** Steam's menu can remove a non-Steam game. We aren't told, so we look for a while after it opened. */
+export async function watchRemoval(g: SteamGame): Promise<void> {
+  const mine = leaving = {};
+  for (let second = 0; second < LOOKS / 5; second++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if (leaving !== mine) return;
+    if (gameNamed(g.appid)) { seenHere.add(g.appid); continue; }
+    await lookAtFolders().catch(() => {});
+    uninstalls.set(uninstalls.get() + 1);
     return;
   }
 }

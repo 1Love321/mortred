@@ -14,7 +14,7 @@ const latest = newest ? newest.version || pkg.version : '';
 const dated = (date: string) => (date ? new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 /** Part of a window's text. It can be selected, so up and down scroll, also when there's nothing for A to do. */
-function Card({ first, action, onActivate, children }: { first?: boolean; action?: string; onActivate?(): void; children: ReactNode }) {
+export function Card({ first, action, onActivate, children }: { first?: boolean; action?: string; onActivate?(): void; children: ReactNode }) {
   const [on, setOn] = useState(false);
   const focus = (e?: any) => { setOn(true); (e?.currentTarget as HTMLElement | undefined)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); };
   return (
@@ -44,6 +44,7 @@ function PrivacyText({ close }: { close?(): void }) {
     <>
       <Card first>
         <div>Game Atlas doesn't collect your data. There's no account, analytics or tracking, and your play and device stats stay on this device.</div>
+        <div>Non-Steam games stay on it too: their names and numbers are never sent anywhere.</div>
         <div>To show games, sales and updates, it connects to Steam and GitHub. Your public wishlist is looked up by your Steam account number.</div>
       </Card>
       <Card action="Open" onActivate={read}>
@@ -55,35 +56,35 @@ function PrivacyText({ close }: { close?(): void }) {
 }
 
 type Text = (p: { close?(): void }) => ReactNode;
-function Page({ title, text: Text, close }: { title: string; text: Text; close?(): void }) {
+function Page({ title, text: Text, aside: Aside, close }: { title: string; text: Text; aside?: Text; close?(): void }) {
   const { font, text, accent } = useSettings();
   const styled = useRef<HTMLDivElement>(null);
   useStyle(styled);
   return (
     <div ref={styled} className={`ga-notes${font === 'bitcount' ? ' ga-bitcount' : ''}`} style={{ '--t': text / 100, ...accentStyle(accent) } as object}>
-      <h1>{title}</h1>
+      {Aside ? <div className="ga-note-top"><h1>{title}</h1><Aside /></div> : <h1>{title}</h1>}
       <Focusable className="ga-note-cards" flow-children="column"><Text close={close} /></Focusable>
     </div>
   );
 }
 
 /** Steam gives it `closeModal`, which B calls; the focus then goes back to the row. */
-const Window = ({ closeModal, title, text }: { closeModal?(): void; title: string; text: Text }) => <ModalRoot closeModal={closeModal} bAllowFullSize><Page title={title} text={text} close={closeModal} /></ModalRoot>;
+const Window = ({ closeModal, title, text, aside }: { closeModal?(): void; title: string; text: Text; aside?: Text }) => <ModalRoot closeModal={closeModal} bAllowFullSize><Page title={title} text={text} aside={aside} close={closeModal} /></ModalRoot>;
 
 /** A row in the panel that opens a window. */
-export function Row({ name, title = name, text, onOpen, children }: { name: string; title?: string; text: Text; onOpen?(): void; children?: ReactNode }) {
+export function Row({ name, title = name, text, aside, onOpen, children }: { name: string; title?: string; text: Text; /** Beside the title. */ aside?: Text; onOpen?(): void; children?: ReactNode }) {
   const [here, setHere] = useState(false);
   const open = () => {
     onOpen?.();
     try {
       if (!showModal || !ModalRoot) throw new Error('no window');
-      showModal(<Window title={title} text={text} />);
+      showModal(<Window title={title} text={text} aside={aside} />);
     } catch (e) { console.error('[Game Atlas]', name, e); setHere(!here); } // this version of Steam has no windows for us: in the panel, then
   };
   return (
     <>
       <PanelSectionRow><ButtonItem layout="below" onClick={open}>{name}{children}</ButtonItem></PanelSectionRow>
-      {here && <PanelSectionRow><Page title={title} text={text} /></PanelSectionRow>}
+      {here && <PanelSectionRow><Page title={title} text={text} aside={aside} /></PanelSectionRow>}
     </>
   );
 }

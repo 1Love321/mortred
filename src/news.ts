@@ -1,3 +1,4 @@
+import { isOwnId } from './games';
 import { plain } from './games';
 import { KeptByGame } from './kept';
 import { gameRunning, network } from './steam';
@@ -51,6 +52,7 @@ async function askNews(appid: number): Promise<News | null> {
 }
 
 export async function gameNews(appid: number): Promise<News | null> {
+  if (isOwnId(appid)) return null; // not Steam's: nobody is asked about it
   const before = kept.get(appid);
   const old = !before || Date.now() - before.at >= OLD;
   if (!old || !network.get().online || gameRunning.get()) return before?.value ?? null;

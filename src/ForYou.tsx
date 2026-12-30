@@ -50,12 +50,12 @@ function Deals({ store }: { store: Store }) {
 
 /** Three tabs, each on one screen. Only built when it's opened, so it costs Home nothing. */
 export function ForYou() {
-  const { hidden } = useSettings();
+  const { hidden, offHome } = useSettings();
   const removed = useLive(removedGames);
   const [tab, setTab] = useState<Tab>(lastTab);
   const [again, look] = useState(0);
   useEffect(() => onGameClosed(() => look((n) => n + 1)), []);
-  const played: Played = useMemo(() => ({ ...loadPlayed(), canPlay, hidden }), [hidden, removed, again]);
+  const played: Played = useMemo(() => ({ ...loadPlayed(), canPlay, hidden }), [hidden, offHome, removed, again]);
   const [device, setDevice] = useState<Device | null>(keptDevice);
   useEffect(() => {
     let here = true;

@@ -1,4 +1,4 @@
-import type { SteamGame } from './games';
+import { lastPlayed, minutesOf, type SteamGame } from './games';
 import type { NotForMe } from './settings';
 
 /**
@@ -24,7 +24,7 @@ export interface Suggestion { game: SteamGame; like: SteamGame; shared: number[]
 const GENERIC = new Set([4182, 3859, 1756, 4166, 3871, 4191, 7481, 493, 113]);
 const tags = (list: number[] | undefined): number[] => [...new Set(list ?? [])].filter((t) => !GENERIC.has(t));
 
-export const isPlayed = (g: SteamGame): boolean => (g.minutes_playtime_forever ?? 0) > 0 || (g.rt_last_time_played ?? 0) > 0;
+export const isPlayed = (g: SteamGame): boolean => minutesOf(g) > 0 || lastPlayed(g) > 0;
 
 export const qualifying = (p: Played): SteamGame[] =>
   p.games.filter((g) => (g.minutes_playtime_forever ?? 0) >= 120 || p.favourites.has(g.appid) || p.isBeaten(g));
